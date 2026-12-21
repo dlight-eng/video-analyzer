@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap&subset=cyrillic" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4b5661,#9aa5ae);--line:light-dark(#b7c0c7,#353c43);--red:#e8251a;--abs:light-dark(#f2a39c,#8c3029);--work:light-dark(#0b0d0f,#e6ebef);--excl:light-dark(#9aa5ae,#4b5661);--soft:light-dark(#eef1f3,#262b30)}
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4b5661,#9aa5ae);--line:light-dark(#b7c0c7,#353c43);--red:#e8251a;--abs:light-dark(#f2a39c,#8c3029);--work:light-dark(#0b0d0f,#e6ebef);--excl:light-dark(#c9d0d6,#3a4148);--move:light-dark(#5f7fa8,#7d9cc4);--soft:light-dark(#eef1f3,#262b30)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -97,9 +97,10 @@ header p{margin:6px 0 0;color:#aab4bd;max-width:62ch;font-size:15px}
     <button class="dark" data-m="1"><kbd>1</kbd>Робота</button>
     <button data-m="0" style="border-color:var(--red);color:var(--red)"><kbd>2</kbd>Простій</button>
     <button data-m="2"><kbd>3</kbd>Відсутній</button>
-    <button data-m="-1"><kbd>4</kbd>Не рахувати</button>
+    <button data-m="3"><kbd>4</kbd>Переміщення</button>
+    <button data-m="-1"><kbd>5</kbd>Не рахувати</button>
   </div>
-  <p class="hint" id="zhint">Зона — прямокутник, де відбувається робота: руки оператора, стіл, робочий орган верстата. Ручна розмітка: під час перегляду натискайте 1–4, коли змінюється стан, — кожна позначка діє до наступної. Для YouTube працює тільки ручна розмітка.</p>
+  <p class="hint" id="zhint">Зона — прямокутник, де відбувається робота: руки оператора, стіл, робочий орган верстата. Ручна розмітка: під час перегляду натискайте 1–5, коли змінюється стан, — кожна позначка діє до наступної. Для YouTube працює тільки ручна розмітка.</p>
 </section>
 
 <style>
@@ -145,10 +146,15 @@ h2{font-size:22px;margin-bottom:12px}
 input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
 .det{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:6px}
 .det .chk{font-weight:600}
+.ptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px;background:var(--soft);border-radius:6px;font-size:14px}
+.ptools select{min-height:40px}
 </style>
 <section class="wrap" style="padding-bottom:16px">
  <div class="card">
   <h2>Автоматичний аналіз</h2>
+  <div class="setgrid" style="margin-bottom:12px">
+    <label><span>Режим аналізу</span><select id="mode"><option value="zones">По робочих місцях — люди на своїх місцях</option><option value="people">По людях — відстеження, люди переміщуються</option></select></label>
+  </div>
   <div class="setgrid">
     <label><span>Крок аналізу</span>
       <select id="step"><option value="0.25">0,25 с — точно, повільно</option><option value="0.5" selected>0,5 с — оптимально</option><option value="1">1 с — довгі записи</option><option value="2">2 с — зміна й більше</option></select></label>
@@ -157,7 +163,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
     <label><span>Початок, с</span><input id="t0" type="number" min="0" step="1" value="0"></label>
     <label><span>Кінець, с</span><input id="t1" type="number" min="0" step="1" value="0"></label>
   </div>
-  <div class="det">
+  <div class="det" id="detPanel">
     <label class="chk"><input type="checkbox" id="useDet" checked>Розпізнавати людей у зоні — відділяє «немає людини» від «людина є, але не працює»</label>
     <div class="setgrid" style="margin-top:8px">
       <label><span>Перевіряти людей кожні</span><select id="detEvery"><option value="1">1 с</option><option value="2" selected>2 с</option><option value="5">5 с</option></select></label>
@@ -165,6 +171,16 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
       <label><span>Відсутність, коротша за, с — ігнорувати</span><input id="minAbs" type="number" min="0" step="1" value="8"></label>
     </div>
     <p class="hint">Модель розпізнавання (~4 МБ) завантажується один раз при першому аналізі. Людина рахується присутньою, якщо її силует перекриває зону.</p>
+  </div>
+  <div class="det" id="pPanel" hidden>
+    <b>Відстеження людей</b>
+    <div class="setgrid" style="margin-top:8px">
+      <label><span>Скільки людей працює на дільниці</span><input id="nPeople" type="number" min="0" max="12" step="1" value="3"></label>
+      <label><span>Чутливість до переміщення</span><select id="vSens"><option value="0.15">Висока — і дрібні кроки</option><option value="0.25" selected>Середня</option><option value="0.5">Низька — тільки явна ходьба</option></select></label>
+      <label><span>Переміщення, коротше за, с — не рахувати</span><input id="minMove" type="number" min="0" step="1" value="3"></label>
+      <label><span>Зникнення з кадру, коротше за, с — ігнорувати</span><input id="minAbsP" type="number" min="0" step="1" value="4"></label>
+    </div>
+    <p class="hint">Намальовані зони в цьому режимі — межі дільниці: люди поза ними (прохід, сусідня дільниця) не враховуються; без зон рахуються всі люди в кадрі. Кількість людей допомагає не плутати номери (0 — невідомо). Людину перевіряють на кожному кроці, тож крок 0,5 с — оптимальний, аналіз повільніший, ніж за зонами.</p>
   </div>
   <div class="runbar">
     <button class="main" id="run" disabled>Запустити аналіз</button>
@@ -203,13 +219,14 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
     </div>
   </div>
   <canvas id="tl" height="80"></canvas>
-  <div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--work)"></i>Робота</span><span><i class="sw" style="background:var(--red)"></i>Простій (людина є)</span><span><i class="sw" style="background:var(--abs)"></i>Відсутність людини</span><span><i class="sw" style="background:var(--excl)"></i>Не рахується</span><span>Сірі стовпчики — рух, червона лінія — поріг, темна риска — людина в зоні</span></div>
+  <div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--work)"></i>Робота</span><span><i class="sw" style="background:var(--red)"></i>Простій (людина є)</span><span><i class="sw" style="background:var(--abs)"></i>Відсутність людини</span><span><i class="sw" style="background:var(--move)"></i>Переміщення</span><span><i class="sw" style="background:var(--excl)"></i>Не рахується</span><span>Сірі стовпчики — рух, червона лінія — поріг, темна риска — людина в зоні</span></div>
   <div class="selbar" id="selbar" hidden>
     <span class="ptxt" id="seltxt"></span>
     <label class="chk"><input type="checkbox" id="allZones">усі зони</label>
     <button class="dark" data-s="1">Робота</button>
     <button data-s="0" style="border-color:var(--red);color:var(--red)">Простій</button>
     <button data-s="2">Відсутність</button>
+    <button data-s="3">Переміщення</button>
     <button data-s="-1">Не рахувати</button>
     <button data-s="auto">Як визначено автоматично</button>
   </div>
@@ -277,7 +294,7 @@ td select{min-height:38px;width:100%;font-size:15px}
 const $=id=>document.getElementById(id);
 const vid=$('vid'),ov=$('ov'),octx=ov.getContext('2d'),tl=$('tl'),tctx=tl.getContext('2d'),stage=$('stage');
 const REASONS=['—','Очікування матеріалу','Переналагодження','Пошук інструменту / деталі','Відсутність оператора','Обслуговування / поломка','Контроль якості','Переміщення','Інше'];
-const SN={1:'Робота',0:'Простій','2':'Відсутність','-1':'Не рахується'};
+const SN={1:'Робота',0:'Простій','2':'Відсутність','3':'Переміщення','-1':'Не рахується'};
 const HUMAN_URL='https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js';
 const S={fileName:'',dur:0,vw:16,vh:9,zones:[],sel:0,res:null,ovr:{},marks:{},reasons:{},undo:[],nextId:1};
 // res: {t0,step,n,motion:{zid:Float32Array},presence:{zid:Float32Array}}
@@ -288,7 +305,7 @@ const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floo
 const fmtD=s=>s<60?`${Math.round(s)} с`:s<3600?`${Math.floor(s/60)} хв ${Math.round(s%60)} с`:`${Math.floor(s/3600)} год ${Math.round(s%3600/60)} хв`;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),ms||2400)}
-const hasData=z=>!!S.res&&(z.manual?!!S.marks[z.id]?.length:!!S.res.motion[z.id]);
+const hasData=z=>!!S.res&&(z.manual?!!S.marks[z.id]?.length:z.person?!!S.res.pers?.[z.id]:!!S.res.motion[z.id]);
 
 /* ---------- плеєр: файл або YouTube ---------- */
 const P={
@@ -350,7 +367,7 @@ $('ytForm').addEventListener('submit',async e=>{
   $('empty').hidden=true;$('ytWrap').hidden=false;stage.classList.add('ytmode');stage.style.aspectRatio='16/9';S.vw=16;S.vh=9;
   yt=new YT.Player('ytbox',{videoId:id,playerVars:{rel:0,playsinline:1,modestbranding:1},events:{
     onReady:()=>{S.dur=yt.getDuration()||0;$('play').disabled=false;$('addZone').disabled=true;$('run').disabled=true;$('t0').value=0;$('t1').value=Math.floor(S.dur);
-      toast('YouTube: тільки ручна розмітка. Запустіть відео й натискайте 1–4, коли змінюється стан.',5000);refresh()},
+      toast('YouTube: тільки ручна розмітка. Запустіть відео й натискайте 1–5, коли змінюється стан.',5000);refresh()},
     onStateChange:ev=>{if(!S.dur)S.dur=yt.getDuration()||0;setPlaying(ev.data===1)},
     onError:ev=>toast(ev.data===101||ev.data===150?'Власник заборонив вбудовувати це відео. Збережіть його файлом.':'Помилка YouTube: '+ev.data,6000)}});
 });
@@ -359,7 +376,7 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey&&e.key.toLowerCase()!=='z'||e.altKey)return;
   if(e.code==='Space'&&S.dur&&!running){e.preventDefault();P.paused?P.play():P.pause()}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
-  const mk={'1':1,'2':0,'3':2,'4':-1}[e.key];if(mk!==undefined&&S.dur){e.preventDefault();mark(mk)}
+  const mk={'1':1,'2':0,'3':2,'4':3,'5':-1}[e.key];if(mk!==undefined&&S.dur){e.preventDefault();mark(mk)}
   if(e.key==='Escape'){tsel=null;$('selbar').hidden=true;drawing=false;stage.classList.remove('draw');drawAll()}
 });
 
@@ -382,7 +399,7 @@ $('mbar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)m
 $('addZone').addEventListener('click',()=>{drawing=true;stage.classList.add('draw');toast('Протягніть прямокутник на кадрі')});
 function ovPos(e){const r=ov.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}}
 ov.addEventListener('pointerdown',e=>{
-  if(!drawing){const p=ovPos(e);const k=S.zones.findIndex(z=>!z.manual&&p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h);if(k>=0){S.sel=k;refresh()}return}
+  if(!drawing){const p=ovPos(e);const k=S.zones.findIndex(z=>!z.manual&&!z.person&&p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h);if(k>=0){S.sel=k;refresh()}return}
   ov.setPointerCapture(e.pointerId);drawStart=drawCur=ovPos(e);
 });
 ov.addEventListener('pointermove',e=>{if(drawing&&drawStart){drawCur=ovPos(e);drawOverlay()}});
@@ -391,7 +408,7 @@ ov.addEventListener('pointerup',()=>{
   const x=Math.min(drawStart.x,drawCur.x),y=Math.min(drawStart.y,drawCur.y),w=Math.abs(drawCur.x-drawStart.x),h=Math.abs(drawCur.y-drawStart.y);
   drawing=false;drawStart=null;stage.classList.remove('draw');
   if(w<.02||h<.02){toast('Зона замала — протягніть більший прямокутник');drawOverlay();return}
-  S.zones.push({id:'z'+(S.nextId++),name:'Зона '+(S.zones.filter(z=>!z.manual).length+1),x,y,w,h,thr:1});
+  S.zones.push({id:'z'+(S.nextId++),name:'Зона '+(S.zones.filter(z=>!z.manual&&!z.person).length+1),x,y,w,h,thr:1});
   S.sel=S.zones.length-1;
   if(S.res&&Object.keys(S.res.motion).length)toast('Нова зона з’явиться в результатах після повторного аналізу');
   refresh();
@@ -404,10 +421,18 @@ function renderZones(){
     <input type="text" class="zname" id="zn_${esc(z.id)}" data-k="${k}" value="${esc(z.name)}" aria-label="Назва зони">
     <span class="zpct">${st?Math.round(st.util*100)+'%':'—'}</span>
     <button data-del="${k}" aria-label="Видалити">✕</button></div>`}).join('');
+  const pp=S.zones.filter(z=>z.person&&S.res?.pers?.[z.id]);
+  if(pp.length>1){const o=sel=>pp.map((z,k)=>`<option value="${esc(z.id)}"${k===sel?' selected':''}>${esc(z.name)}</option>`).join('');
+    box.insertAdjacentHTML('beforeend',`<div class="ptools"><span>Номери переплутались?</span><select id="pa" aria-label="Перша людина">${o(0)}</select><select id="pb" aria-label="Друга людина">${o(1)}</select><button id="pswap">Поміняти з поточного моменту</button><button id="pmerge">Об’єднати другу в першу</button></div>`)}
 }
 $('zones').addEventListener('input',e=>{if(e.target.classList.contains('zname')){S.zones[+e.target.dataset.k].name=e.target.value;drawOverlay();renderResults();drawTimeline()}});
 $('zones').addEventListener('change',e=>{if(e.target.classList.contains('zsel')){S.sel=+e.target.dataset.k;refresh()}});
-$('zones').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;const z=S.zones[+d];S.zones.splice(+d,1);delete cls[z.id];delete S.marks[z.id];if(S.res){delete S.res.motion[z.id];delete S.res.presence[z.id]}S.sel=Math.max(0,Math.min(S.sel,S.zones.length-1));refresh()});
+$('zones').addEventListener('click',e=>{
+  if(e.target.id==='pswap'||e.target.id==='pmerge'){const a=$('pa').value,b=$('pb').value;if(a===b){toast('Оберіть двох різних людей');return}
+    if(e.target.id==='pswap'){const k=Math.max(0,Math.round((P.t-S.res.t0)/S.res.step));swapPeople(a,b,k);toast(`Номери поміняно з ${fmt(P.t)}. Повторіть у той самий момент, щоб скасувати`,4000)}
+    else{const nb=S.zones.find(z=>z.id===b)?.name;mergePeople(a,b);toast(`«${nb}» об’єднано`)}
+    refresh();return}
+  const d=e.target.dataset.del;if(d==null)return;const z=S.zones[+d];S.zones.splice(+d,1);delete cls[z.id];delete S.marks[z.id];if(S.res){delete S.res.motion[z.id];delete S.res.presence?.[z.id];delete S.res.pers?.[z.id]}S.sel=Math.max(0,Math.min(S.sel,S.zones.length-1));refresh()});
 
 /* ---------- розпізнавання людей ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
@@ -430,6 +455,8 @@ $('run').addEventListener('click',analyze);
 $('stop').addEventListener('click',()=>cancel=true);
 async function analyze(){
   if(!S.dur||running||yt)return;
+  if($('mode').value==='people')return analyzePeople();
+  S.zones=S.zones.filter(z=>!z.person);S.sel=Math.min(S.sel,Math.max(0,S.zones.length-1));
   if(!S.zones.some(z=>!z.manual)){S.zones.push({id:'z'+(S.nextId++),name:'Весь кадр',x:0,y:0,w:1,h:1,thr:1});S.sel=S.zones.length-1}
   const zs=S.zones.filter(z=>!z.manual);
   const step=+$('step').value,pix=+$('pix').value;
@@ -492,6 +519,82 @@ async function analyze(){
   $('ptxt').textContent=`Готово: ${fmtD(i*step)} відео за ${fmtD((performance.now()-tS)/1000)}${det?' · з розпізнаванням людей':''}${cancel?' (зупинено вручну)':''}`;
   refresh();
 }
+/* ---------- відстеження людей ---------- */
+function uiRun(on){running=on;if(on)cancel=false;$('run').disabled=on;$('stop').hidden=!on;$('addZone').disabled=on;$('play').disabled=on}
+function hist(d,DW,DH,b){const h=new Float32Array(64);const x0=Math.max(0,Math.floor((b[0]+b[2]*.25)*DW)),x1=Math.min(DW,Math.ceil((b[0]+b[2]*.75)*DW)),y0=Math.max(0,Math.floor((b[1]+b[3]*.2)*DH)),y1=Math.min(DH,Math.ceil((b[1]+b[3]*.6)*DH));let c=0;
+  for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){const o=(y*DW+x)*4;h[(d[o]>>6)*16+(d[o+1]>>6)*4+(d[o+2]>>6)]++;c++}
+  if(c)for(let k=0;k<64;k++)h[k]/=c;return h}
+const bsim=(a,b)=>{let s=0;for(let k=0;k<64;k++)s+=Math.sqrt(a[k]*b[k]);return s};
+const iou=(a,b)=>{const ix=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),iy=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1])),I=ix*iy;return I/(a[2]*a[3]+b[2]*b[3]-I||1)};
+async function analyzePeople(){
+  const step=+$('step').value,pix=+$('pix').value;
+  const t0=Math.max(0,+$('t0').value||0),t1=Math.min(S.dur,+$('t1').value||S.dur);
+  if(t1-t0<step*4){toast('Замалий інтервал для аналізу');return}
+  const n=Math.floor((t1-t0)/step)+1;
+  uiRun(true);P.pause();$('ptxt').textContent='Завантаження моделі розпізнавання людей…';
+  let det;try{det=await loadHuman()}catch{uiRun(false);$('ptxt').textContent='';toast('Модель розпізнавання не завантажилась — режим «По людях» недоступний',5000);return}
+  const W=Math.min(360,S.vw),H=Math.max(1,Math.round(W*S.vh/S.vw)),c=document.createElement('canvas');c.width=W;c.height=H;const cx=c.getContext('2d',{willReadFrequently:true});
+  const DW=Math.min(640,S.vw),DH=Math.max(1,Math.round(DW*S.vh/S.vw)),dc=document.createElement('canvas');dc.width=DW;dc.height=DH;const dctx=dc.getContext('2d',{willReadFrequently:true});
+  const areas=S.zones.filter(z=>!z.manual&&!z.person),N=Math.max(0,+$('nPeople').value|0),hold=Math.max(1,Math.round(2/step));
+  const inArea=b=>{if(!areas.length)return true;const x=b[0]+b[2]/2,y=b[1]+b[3]*.6;return areas.some(z=>x>=z.x&&x<=z.x+z.w&&y>=z.y&&y<=z.y+z.h)};
+  const T=[];let prevG=null,i=0;const tS=performance.now();
+  for(;i<n;i++){
+    if(cancel)break;
+    await seek(Math.min(t0+i*step,S.dur-0.05));
+    cx.drawImage(vid,0,0,W,H);const d=cx.getImageData(0,0,W,H).data,G=new Float32Array(W*H);
+    for(let p=0,o=0;p<G.length;p++,o+=4)G[p]=d[o]*.299+d[o+1]*.587+d[o+2]*.114;
+    dctx.drawImage(vid,0,0,DW,DH);let dets=[];
+    try{const r=await det.detect(dc),dd=dctx.getImageData(0,0,DW,DH).data;
+      dets=(r.object||[]).filter(o=>o.label==='person'&&inArea(o.boxRaw)).map(o=>({b:o.boxRaw.slice(0,4),s:o.score,h:hist(dd,DW,DH,o.boxRaw)}))}catch{}
+    const assign=(t,dt)=>{t.b=dt.b;t.last=i;for(let q=0;q<64;q++)t.h[q]=t.h[q]*.8+dt.h[q]*.2};
+    const used=new Set(),tk=new Set(),pairs=[];
+    T.forEach(t=>{if(i-t.last>hold*3)return;dets.forEach((dt,k)=>{const u=iou(dt.b,t.b),cd=Math.hypot(dt.b[0]+dt.b[2]/2-t.b[0]-t.b[2]/2,dt.b[1]+dt.b[3]-t.b[1]-t.b[3])/(t.b[3]||1);
+      if(u>0.05||cd<0.8)pairs.push({t,k,s:.5*u+.3*bsim(dt.h,t.h)+.2*Math.max(0,1-cd)})})});
+    pairs.sort((a,b)=>b.s-a.s);
+    for(const p of pairs){if(p.s<0.25||tk.has(p.t)||used.has(p.k))continue;assign(p.t,dets[p.k]);tk.add(p.t);used.add(p.k)}
+    dets.forEach((dt,k)=>{
+      if(used.has(k))return;
+      let best=null,bs=0;T.forEach(t=>{if(tk.has(t)||i-t.last<=hold)return;const s=bsim(dt.h,t.h);if(s>bs){bs=s;best=t}});
+      if(best&&(bs>0.8||N&&T.length>=N)){assign(best,dt);tk.add(best);used.add(k);return}
+      if((!N||T.length<N)&&T.length<15){const t={b:dt.b,h:dt.h.slice(),last:i,first:i,pres:new Int8Array(n),mot:new Float32Array(n),box:new Float32Array(n*4)};T.push(t);tk.add(t);used.add(k)}
+    });
+    T.forEach(t=>{
+      if(i-t.last>hold)return;
+      t.pres[i]=1;t.box.set(t.b,i*4);
+      if(prevG){const x0=Math.max(0,Math.floor(t.b[0]*W)),x1=Math.min(W,Math.ceil((t.b[0]+t.b[2])*W)),y0=Math.max(0,Math.floor(t.b[1]*H)),y1=Math.min(H,Math.ceil((t.b[1]+t.b[3])*H));
+        let sm=0,cnt=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const p=y*W+x;sm+=G[p]-prevG[p];cnt++}
+        if(cnt){const dm=sm/cnt;let ch=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const p=y*W+x;if(Math.abs(G[p]-prevG[p]-dm)>pix)ch++}t.mot[i]=ch/cnt*100}}
+    });
+    prevG=G;
+    if(i%5===0||i===n-1){const el=(performance.now()-tS)/1000,left=el/(i+1)*(n-i-1);
+      $('pbar').style.width=((i+1)/n*100).toFixed(1)+'%';$('ptxt').textContent=`${i+1} / ${n} кадрів · людей: ${T.length} · залишилось ≈ ${fmtD(left)}`}
+  }
+  uiRun(false);
+  if(i<2){$('ptxt').textContent='Аналіз перервано';return}
+  const minPres=Math.max(Math.round(10/step),Math.round(i*0.02));
+  const ppl=T.filter(t=>{let q=0;for(let k=0;k<i;k++)q+=t.pres[k];return q>=minPres}).sort((a,b)=>a.first-b.first);
+  S.zones=S.zones.filter(z=>!z.person);
+  const motion={},pers={};
+  ppl.forEach((t,k)=>{
+    const id='p'+(S.nextId++),pres=t.pres.slice(0,i),box=t.box.slice(0,i*4),raw=new Float32Array(i),sp=new Float32Array(i);
+    for(let q=1;q<i;q++)if(pres[q]&&pres[q-1]){const a=q*4-4,b=q*4,h=(box[a+3]+box[b+3])/2||1;raw[q]=Math.hypot(box[b]+box[b+2]/2-box[a]-box[a+2]/2,box[b+1]+box[b+3]-box[a+1]-box[a+3])/h/step}
+    for(let q=0;q<i;q++){const w=[raw[Math.max(0,q-1)],raw[q],raw[Math.min(i-1,q+1)]].sort((x,y)=>x-y);sp[q]=w[1]}
+    motion[id]=t.mot.slice(0,i);pers[id]={pres,speed:sp,box};
+    S.zones.push({id,name:'Людина '+(k+1),person:true,x:0,y:0,w:0,h:0,thr:1});
+  });
+  S.res={t0,step,n:i,motion,presence:{},pers};S.ovr={};S.reasons={};S.undo=[];
+  S.zones.filter(z=>z.person).forEach(z=>z.thr=otsuP(z.id));
+  const f=S.zones.findIndex(z=>z.person);S.sel=f<0?0:f;
+  $('ptxt').textContent=`Готово: ${fmtD(i*step)} відео за ${fmtD((performance.now()-tS)/1000)} · знайдено людей: ${ppl.length}${cancel?' (зупинено вручну)':''}`;
+  if(!ppl.length)toast('Людей не знайдено. Перевірте межі дільниці або якість відео.',5000);
+  refresh();
+}
+function otsuP(id){const p=S.res.pers[id],m=S.res.motion[id],v=+$('vSens').value,a=[];for(let i=0;i<m.length;i++)if(p.pres[i]&&p.speed[i]<=v)a.push(m[i]);return a.length<10?1:otsu(a)}
+function swapPeople(aId,bId,k){const A=S.res.pers[aId],B=S.res.pers[bId],ma=S.res.motion[aId],mb=S.res.motion[bId],n=S.res.n;
+  for(let i=k;i<n;i++){[A.pres[i],B.pres[i]]=[B.pres[i],A.pres[i]];[A.speed[i],B.speed[i]]=[B.speed[i],A.speed[i]];[ma[i],mb[i]]=[mb[i],ma[i]];for(let q=0;q<4;q++){const j=i*4+q;[A.box[j],B.box[j]]=[B.box[j],A.box[j]]}}}
+function mergePeople(aId,bId){const A=S.res.pers[aId],B=S.res.pers[bId],ma=S.res.motion[aId],mb=S.res.motion[bId];
+  for(let i=0;i<S.res.n;i++)if(!A.pres[i]&&B.pres[i]){A.pres[i]=1;A.speed[i]=B.speed[i];ma[i]=mb[i];for(let q=0;q<4;q++)A.box[i*4+q]=B.box[i*4+q]}
+  delete S.res.pers[bId];delete S.res.motion[bId];delete S.ovr[bId];S.zones=S.zones.filter(z=>z.id!==bId);S.sel=Math.max(0,S.zones.findIndex(z=>z.id===aId))}
 function otsu(m){
   const L=Array.from(m,v=>Math.log10(v+0.05)),B=64;let lo=Infinity,hi=-Infinity;
   for(const v of L){if(v<lo)lo=v;if(v>hi)hi=v}
@@ -507,6 +610,7 @@ function otsu(m){
 /* ---------- класифікація: 1 робота, 0 простій, 2 відсутність, -1 не рахується ---------- */
 const PRES_T=0.15;
 const s2t=s=>+(0.05*10**(s/100*3)).toFixed(2),t2s=t=>Math.round(Math.log10(t/0.05)/3*100);
+function runsFill(a,val,min){let i=0;const n=a.length;while(i<n){if(a[i]!==val){i++;continue}let j=i;while(j<n&&a[j]===val)j++;if(j-i<min){const f=i>0?a[i-1]:j<n?a[j]:val;a.fill(f,i,j)}i=j}}
 function runs(a,val,min,to){let i=0;while(i<a.length){if(a[i]!==val){i++;continue}let j=i;while(j<a.length&&a[j]===val)j++;if(j-i<min)a.fill(to,i,j);i=j}}
 function classifyAll(){
   cls={};if(!S.res)return;
@@ -517,6 +621,11 @@ function classifyAll(){
       const M=S.marks[z.id];if(!M?.length)return;
       a=new Int8Array(n).fill(-1);let k=-1;
       for(let i=0;i<n;i++){const t=t0+i*step;while(k+1<M.length&&M[k+1].t<=t+1e-6)k++;if(k>=0)a[i]=M[k].s}
+    }else if(z.person){
+      const pp=S.res.pers?.[z.id],m=S.res.motion[z.id];if(!pp)return;
+      const vt=+$('vSens').value,mA=Math.round((+$('minAbsP').value||0)/step),mM=Math.round((+$('minMove').value||0)/step);
+      a=new Int8Array(n);for(let i=0;i<n;i++)a[i]=!pp.pres[i]?2:pp.speed[i]>vt?3:m[i]>z.thr?1:0;
+      runsFill(a,2,mA);runsFill(a,3,mM);runs(a,1,minW,0);runs(a,0,minI,1);
     }else{
       const m=S.res.motion[z.id];if(!m)return;
       a=new Int8Array(n);for(let i=0;i<n;i++)a[i]=m[i]>z.thr?1:0;
@@ -532,15 +641,16 @@ function classifyAll(){
 }
 function segs(a,step,t0){const out=[];let i=0;while(i<a.length){let j=i;while(j<a.length&&a[j]===a[i])j++;out.push({s:a[i],a:t0+i*step,b:t0+j*step,d:(j-i)*step,i});i=j}return out}
 function stats(id){
-  const a=cls[id];if(!a)return null;const {step,t0}=S.res;const c={1:0,0:0,2:0,'-1':0};
+  const a=cls[id];if(!a)return null;const {step,t0}=S.res;const c={1:0,0:0,2:0,3:0,'-1':0};
   for(const v of a)c[v]++;
-  const sg=segs(a,step,t0),stops=sg.filter(s=>s.s===0||s.s===2),base=c[1]+c[0]+c[2];
-  return{work:c[1]*step,idle:c[0]*step,abs:c[2]*step,excl:c[-1]*step,total:a.length*step,util:base?c[1]/base:0,stops,sg};
+  const sg=segs(a,step,t0),stops=sg.filter(s=>s.s===0||s.s===2),base=c[1]+c[0]+c[2]+c[3];
+  return{work:c[1]*step,idle:c[0]*step,abs:c[2]*step,move:c[3]*step,excl:c[-1]*step,total:a.length*step,util:base?c[1]/base:0,stops,sg};
 }
 const reasonOf=(zid,s)=>S.reasons[zid+'@'+s.a.toFixed(2)]||(s.s===2?'Відсутність оператора':'—');
-['minIdle','minWork','minAbs','noPerson'].forEach(i=>$(i).addEventListener('input',()=>{classifyAll();refreshViews()}));
+['minIdle','minWork','minAbs','noPerson','vSens','minMove','minAbsP'].forEach(i=>$(i).addEventListener('input',()=>{classifyAll();refreshViews()}));
 $('thr').addEventListener('input',e=>{const z=S.zones[S.sel];if(!z)return;z.thr=s2t(+e.target.value);classifyAll();refreshViews()});
-$('auto').addEventListener('click',()=>{const z=S.zones[S.sel];if(!z||!S.res?.motion[z.id])return;z.thr=otsu(S.res.motion[z.id]);refresh()});
+$('auto').addEventListener('click',()=>{const z=S.zones[S.sel];if(!z||!S.res?.motion[z.id])return;z.thr=z.person?otsuP(z.id):otsu(S.res.motion[z.id]);refresh()});
+$('mode').addEventListener('change',()=>{const pm=$('mode').value==='people';$('detPanel').hidden=pm;$('pPanel').hidden=!pm});
 
 /* ---------- шкала часу ---------- */
 const ROW=78,TOP=18;
@@ -563,7 +673,7 @@ function drawTimeline(){
   const dpr=devicePixelRatio||1,W=tl.width/dpr,ctx=tctx;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,tl.height/dpr);
   const ink=css('--ink'),mute=css('--mute'),red=css('--red'),work=css('--work'),excl=css('--excl'),soft=css('--soft'),abs=css('--abs');
-  const COL={1:work,0:red,2:abs,'-1':excl};
+  const COL={1:work,0:red,2:abs,3:css('--move'),'-1':excl};
   ctx.font='600 13px Inter,sans-serif';
   if(!S.res){ctx.fillStyle=mute;ctx.fillText('Тут з’явиться результат: рух у кожній зоні та смуга станів',4,30);return}
   const v=view(),X=t=>(t-v.a)/(v.b-v.a)*W,{step,t0,n}=S.res;
@@ -578,7 +688,7 @@ function drawTimeline(){
       ctx.fillStyle=mute;ctx.font='13px Inter,sans-serif';ctx.fillText('ручна розмітка',8,y0+TOP+gh/2+5);
       ctx.fillStyle=ink;(S.marks[z.id]||[]).forEach(m=>{const x=X(m.t);if(x>=0&&x<=W)ctx.fillRect(x,y0+TOP,1.5,gh)});
     }else{
-      const m=S.res.motion[z.id],pr=S.res.presence?.[z.id];
+      const m=S.res.motion[z.id],pr=z.person?S.res.pers[z.id].pres:S.res.presence?.[z.id];
       let ymax=z.thr*3;for(let i=0;i<n;i+=Math.max(1,Math.floor(n/2000)))ymax=Math.max(ymax,Math.min(m[i],z.thr*8));
       ctx.fillStyle=mute;
       for(let x=0;x<W;x++){let mx=0;
@@ -629,15 +739,15 @@ function drawOverlay(){
   const red=css('--red');let idx=-1;
   if(S.res)idx=Math.round((P.t-S.res.t0)/S.res.step);
   c.font=`600 ${13*dpr}px Inter,sans-serif`;
-  const COL={1:'#ffffff',0:red,2:'#f2a39c','-1':'#9aa5ae'},LB={1:' · робота',0:' · простій',2:' · немає людини','-1':' · не рахується'};
+  const COL={1:'#ffffff',0:red,2:'#f2a39c',3:'#7fb6ff','-1':'#9aa5ae'},LB={1:' · робота',0:' · простій',2:' · немає людини',3:' · переміщення','-1':' · не рахується'};
   const stAt=z=>{const a=cls[z.id];return a&&idx>=0&&idx<a.length?a[idx]:null};
-  S.zones.filter(z=>!z.manual).forEach(z=>{
-    const k=S.zones.indexOf(z),st=stAt(z),col=st==null?'#ffd400':COL[st];
-    c.lineWidth=(k===S.sel?3:2)*dpr;c.strokeStyle=col;c.strokeRect(z.x*W,z.y*H,z.w*W,z.h*H);
-    const lab=(z.name||'Зона')+(st==null?'':LB[st]),tw=c.measureText(lab).width+12*dpr;
-    c.fillStyle=col;c.fillRect(z.x*W,Math.max(0,z.y*H-22*dpr),tw,22*dpr);
-    c.fillStyle=st===0?'#fff':'#0b0d0f';c.fillText(lab,z.x*W+6*dpr,Math.max(0,z.y*H-22*dpr)+15*dpr);
-  });
+  const box=(z,x,y,w,h,st,dash)=>{const col=st==null?'#ffd400':COL[st];
+    c.lineWidth=(S.zones.indexOf(z)===S.sel?3:2)*dpr;c.strokeStyle=col;if(dash)c.setLineDash([8*dpr,5*dpr]);c.strokeRect(x*W,y*H,w*W,h*H);c.setLineDash([]);
+    const lab=(z.name||'Зона')+(st==null?'':LB[st]),tw=c.measureText(lab).width+12*dpr,ly=Math.max(0,y*H-22*dpr);
+    c.fillStyle=col;c.fillRect(x*W,ly,tw,22*dpr);c.fillStyle=st===0?'#fff':'#0b0d0f';c.fillText(lab,x*W+6*dpr,ly+15*dpr)};
+  const pm=S.zones.some(z=>z.person);
+  S.zones.filter(z=>!z.manual&&!z.person).forEach(z=>box(z,z.x,z.y,z.w,z.h,pm?null:stAt(z),pm));
+  S.zones.filter(z=>z.person).forEach(z=>{const p=S.res?.pers?.[z.id];if(!p||idx<0||idx>=S.res.n||!p.pres[idx])return;const b=p.box;box(z,b[idx*4],b[idx*4+1],b[idx*4+2],b[idx*4+3],stAt(z))});
   const mz=S.zones.find(z=>z.manual);
   if(mz){const st=stAt(mz);if(st!=null){const lab='Розмітка'+LB[st],tw=c.measureText(lab).width+16*dpr;c.fillStyle=COL[st];c.fillRect(8*dpr,H-34*dpr,tw,26*dpr);c.fillStyle=st===0?'#fff':'#0b0d0f';c.fillText(lab,16*dpr,H-16*dpr)}}
   if(drawing&&drawStart&&drawCur){c.setLineDash([6*dpr,4*dpr]);c.strokeStyle='#ffd400';c.lineWidth=2*dpr;c.strokeRect(drawStart.x*W,drawStart.y*H,(drawCur.x-drawStart.x)*W,(drawCur.y-drawStart.y)*H);c.setLineDash([])}
@@ -654,11 +764,11 @@ function renderResults(){
     $('kpis').innerHTML='<div class="kpi"><b>—</b><span>Немає даних</span></div>';$('buckets').innerHTML='';$('stops').tBodies[0].innerHTML='';$('reasons').innerHTML='';$('resTitle').textContent='Показники зони';return}
   $('bigPct').innerHTML=`${(st.util*100).toFixed(1).replace('.',',')}<small>%</small>`;
   const T=st.total||1;
-  $('split').innerHTML=`<i style="width:${st.work/T*100}%;background:var(--work)"></i><i style="width:${st.idle/T*100}%;background:var(--red)"></i><i style="width:${st.abs/T*100}%;background:var(--abs)"></i><i style="width:${st.excl/T*100}%;background:var(--excl)"></i>`;
-  $('legend').innerHTML=`<span><i class="sw" style="background:var(--work)"></i>Робота <b>${fmt(st.work)}</b></span><span><i class="sw" style="background:var(--red)"></i>Простій <b>${fmt(st.idle)}</b></span><span><i class="sw" style="background:var(--abs)"></i>Відсутність <b>${fmt(st.abs)}</b></span>${st.excl?`<span><i class="sw" style="background:var(--excl)"></i>Не рахується <b>${fmt(st.excl)}</b></span>`:''}`;
+  $('split').innerHTML=`<i style="width:${st.work/T*100}%;background:var(--work)"></i><i style="width:${st.idle/T*100}%;background:var(--red)"></i><i style="width:${st.abs/T*100}%;background:var(--abs)"></i><i style="width:${st.move/T*100}%;background:var(--move)"></i><i style="width:${st.excl/T*100}%;background:var(--excl)"></i>`;
+  $('legend').innerHTML=`<span><i class="sw" style="background:var(--work)"></i>Робота <b>${fmt(st.work)}</b></span><span><i class="sw" style="background:var(--red)"></i>Простій <b>${fmt(st.idle)}</b></span><span><i class="sw" style="background:var(--abs)"></i>Відсутність <b>${fmt(st.abs)}</b></span>${st.move||z.person?`<span><i class="sw" style="background:var(--move)"></i>Переміщення <b>${fmt(st.move)}</b></span>`:''}${st.excl?`<span><i class="sw" style="background:var(--excl)"></i>Не рахується <b>${fmt(st.excl)}</b></span>`:''}`;
   $('resTitle').textContent=`Показники · ${z.name||'Зона'}`;
-  const base=st.work+st.idle+st.abs||1,ds=st.stops.map(s=>s.d),avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0,mx=ds.length?Math.max(...ds):0;
-  const k=[[fmt(base),'Час спостереження'],[fmt(st.work),'Робота'],[`${fmt(st.idle)} · ${Math.round(st.idle/base*100)}%`,'Простій, людина є',1],[`${fmt(st.abs)} · ${Math.round(st.abs/base*100)}%`,'Відсутність людини',1],[st.stops.length,'Кількість зупинок',1],[fmtD(avg),'Середня зупинка'],[fmtD(mx),'Найдовша зупинка',1]];
+  const base=st.work+st.idle+st.abs+st.move||1,ds=st.stops.map(s=>s.d),avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0,mx=ds.length?Math.max(...ds):0;
+  const k=[[fmt(base),'Час спостереження'],[fmt(st.work),'Робота'],[`${fmt(st.idle)} · ${Math.round(st.idle/base*100)}%`,'Простій, людина є',1],[`${fmt(st.abs)} · ${Math.round(st.abs/base*100)}%`,'Відсутність людини',1],...(st.move||z.person?[[`${fmt(st.move)} · ${Math.round(st.move/base*100)}%`,'Переміщення',1]]:[]),[st.stops.length,'Кількість зупинок',1],[fmtD(avg),'Середня зупинка'],[fmtD(mx),'Найдовша зупинка',1]];
   $('kpis').innerHTML=k.map(([v,l,r])=>`<div class="kpi${r?' r':''}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
   const lost=st.idle+st.abs||1,bt=BK.map(([lo,hi,l])=>{const f=ds.filter(d=>d>=lo&&d<hi);return{l,c:f.length,t:f.reduce((a,b)=>a+b,0)}});
   $('buckets').innerHTML=bt.map(b=>`<div class="brow"><span>${b.l}</span><div class="bt"><i style="width:${b.t/lost*100}%"></i></div><em>${b.c} шт · ${Math.round(b.t/lost*100)}%</em></div>`).join('');
@@ -688,14 +798,14 @@ function csvIntervals(){
   return L.join('\n');
 }
 function csvRaw(){
-  const zs=S.zones.filter(z=>cls[z.id]);const L=['Час, с;'+zs.map(z=>z.manual?q(z.name+': стан'):`${q(z.name+': рух, %')};${q(z.name+': людина')};${q(z.name+': стан')}`).join(';')];
-  for(let i=0;i<S.res.n;i++)L.push([(S.res.t0+i*S.res.step).toFixed(2).replace('.',','),...zs.flatMap(z=>z.manual?[SN[cls[z.id][i]]]:[S.res.motion[z.id][i].toFixed(2).replace('.',','),S.res.presence?.[z.id]?(S.res.presence[z.id][i]>=PRES_T?1:0):'',SN[cls[z.id][i]]])].join(';'));
+  const zs=S.zones.filter(z=>cls[z.id]);const L=['Час, с;'+zs.map(z=>z.manual?q(z.name+': стан'):`${q(z.name+': рух, %')};${q(z.name+(z.person?': у кадрі':': людина'))};${q(z.name+': стан')}`).join(';')];
+  for(let i=0;i<S.res.n;i++)L.push([(S.res.t0+i*S.res.step).toFixed(2).replace('.',','),...zs.flatMap(z=>z.manual?[SN[cls[z.id][i]]]:[S.res.motion[z.id][i].toFixed(2).replace('.',','),z.person?S.res.pers[z.id].pres[i]:S.res.presence?.[z.id]?(S.res.presence[z.id][i]>=PRES_T?1:0):'',SN[cls[z.id][i]]])].join(';'));
   return L.join('\n');
 }
 function report(){
   const L=[`Аналіз завантаження дільниці`,`Відео: ${S.fileName}`,`Інтервал: ${fmt(S.res.t0)} – ${fmt(S.res.t0+S.res.n*S.res.step)}, крок ${S.res.step} с`,`Фільтри: мікропаузи < ${$('minIdle').value} с — робота; рух < ${$('minWork').value} с — не робота`,''];
-  S.zones.forEach(z=>{const st=stats(z.id);if(!st)return;const ds=st.stops.map(s=>s.d),base=st.work+st.idle+st.abs||1;
-    L.push(`${z.name}${z.manual?' (ручна розмітка)':''}: завантаження ${(st.util*100).toFixed(1)}%`,`  Робота ${fmt(st.work)}; простій (людина є) ${fmt(st.idle)} — ${Math.round(st.idle/base*100)}%; відсутність людини ${fmt(st.abs)} — ${Math.round(st.abs/base*100)}%${st.excl?`; не рахується ${fmt(st.excl)}`:''}`,`  Зупинок: ${ds.length}, найдовша ${fmtD(ds.length?Math.max(...ds):0)}`);
+  S.zones.forEach(z=>{const st=stats(z.id);if(!st)return;const ds=st.stops.map(s=>s.d),base=st.work+st.idle+st.abs+st.move||1;
+    L.push(`${z.name}${z.manual?' (ручна розмітка)':''}: завантаження ${(st.util*100).toFixed(1)}%`,`  Робота ${fmt(st.work)}; простій (людина є) ${fmt(st.idle)} — ${Math.round(st.idle/base*100)}%; відсутність людини ${fmt(st.abs)} — ${Math.round(st.abs/base*100)}%${st.move?`; переміщення ${fmt(st.move)} — ${Math.round(st.move/base*100)}%`:''}${st.excl?`; не рахується ${fmt(st.excl)}`:''}`,`  Зупинок: ${ds.length}, найдовша ${fmtD(ds.length?Math.max(...ds):0)}`);
     const rs={};st.stops.forEach(s=>{const r=reasonOf(z.id,s);if(r!=='—')rs[r]=(rs[r]||0)+s.d});
     Object.entries(rs).sort((a,b)=>b[1]-a[1]).forEach(([r,t])=>L.push(`  · ${r}: ${fmtD(t)}`));L.push('')});
   return L.join('\n');
@@ -716,7 +826,8 @@ const arr=o=>Object.fromEntries(Object.entries(o||{}).map(([k,m])=>[k,Array.from
 const farr=o=>Object.fromEntries(Object.entries(o||{}).map(([k,m])=>[k,Float32Array.from(m)]));
 $('dlProj').addEventListener('click',need(()=>{
   const p={v:2,fileName:S.fileName,dur:S.dur,vw:S.vw,vh:S.vh,zones:S.zones,nextId:S.nextId,ovr:S.ovr,marks:S.marks,reasons:S.reasons,minIdle:$('minIdle').value,minWork:$('minWork').value,minAbs:$('minAbs').value,noPerson:$('noPerson').value,
-    res:{t0:S.res.t0,step:S.res.step,n:S.res.n,motion:arr(S.res.motion),presence:arr(S.res.presence)}};
+    mode:$('mode').value,nPeople:$('nPeople').value,vSens:$('vSens').value,minMove:$('minMove').value,minAbsP:$('minAbsP').value,
+    res:{t0:S.res.t0,step:S.res.step,n:S.res.n,motion:arr(S.res.motion),presence:arr(S.res.presence),pers:Object.fromEntries(Object.entries(S.res.pers||{}).map(([k,v])=>[k,arr(v)]))}};
   download(base()+'_проєкт.json',JSON.stringify(p),'application/json');
 }));
 $('projFile').addEventListener('change',async e=>{
@@ -725,7 +836,8 @@ $('projFile').addEventListener('change',async e=>{
     if(!p.res||!Array.isArray(p.zones))throw 0;
     Object.assign(S,{fileName:p.fileName||'',zones:p.zones,nextId:p.nextId||p.zones.length+1,ovr:p.ovr||{},marks:p.marks||{},reasons:p.reasons||{},undo:[],sel:0});
     if(!S.dur){S.dur=p.dur;S.vw=p.vw;S.vh=p.vh;stage.style.aspectRatio=`${S.vw}/${S.vh}`}
-    S.res={t0:p.res.t0,step:p.res.step,n:p.res.n,motion:farr(p.res.motion),presence:farr(p.res.presence)};
+    S.res={t0:p.res.t0,step:p.res.step,n:p.res.n,motion:farr(p.res.motion),presence:farr(p.res.presence),pers:Object.fromEntries(Object.entries(p.res.pers||{}).map(([k,v])=>[k,farr(v)]))};
+    for(const k of ['mode','nPeople','vSens','minMove','minAbsP'])if(p[k]!=null)$(k).value=p[k];$('mode').dispatchEvent(new Event('change'));
     $('minIdle').value=p.minIdle??5;$('minWork').value=p.minWork??1.5;$('minAbs').value=p.minAbs??8;$('noPerson').value=p.noPerson||'abs';
     toast(`Проєкт відкрито. Для перегляду відкрийте відео «${p.fileName}»`,4000);refresh();
   }catch{toast('Це не файл проєкту цього інструмента')}
@@ -734,6 +846,6 @@ $('projFile').addEventListener('change',async e=>{
 refresh();
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#step,#pix,#minIdle,#minWork,#minAbs,#useDet,#detEvery,#noPerson,#ytUrl').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#step,#pix,#minIdle,#minWork,#minAbs,#useDet,#detEvery,#noPerson,#ytUrl,#mode,#nPeople,#vSens,#minMove,#minAbsP').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
