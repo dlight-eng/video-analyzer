@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Завантаження дільниці за відео</title>
+<meta name="claude:search" content="Інструмент для аналізу відео з робочої дільниці: на кадрі позначають робочі зони, а програма за рухом і присутністю людини визначає роботу, простій і відсутність оператора та рахує відсоток завантаження. Відео з YouTube розмічають вручну клавішами під час перегляду. Має шкалу часу з графіком руху, ручне коригування, список найдовших зупинок із причинами та експорт у CSV. Стиль — сталева панель керування з чорним і червоним. Також: хронометраж, коефіцієнт використання, утилізація робочого місця.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4b5661,#9aa5ae);--line:light-dark(#b7c0c7,#353c43);--red:#e8251a;--abs:light-dark(#f2a39c,#8c3029);--work:light-dark(#0b0d0f,#e6ebef);--excl:light-dark(#9aa5ae,#4b5661);--soft:light-dark(#eef1f3,#262b30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--panel);border-radius:6px;cursor:pointer;font-weight:500}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+select,input[type=number],input[type=text],input[type=url]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#0b0d0f;color:#fff}
+header .wrap{display:grid;gap:14px 24px;padding-block:22px 18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){header .wrap{grid-template-columns:minmax(0,1fr) minmax(0,460px);align-items:end}}
+header h1{font-size:clamp(28px,4vw,44px)}
+header h1 b{color:var(--red)}
+header p{margin:6px 0 0;color:#aab4bd;max-width:62ch;font-size:15px}
+.hbtn{display:flex;gap:8px;flex-wrap:wrap}
+.hbtn label,.hbtn button{background:#1c2024;color:#fff;border:1px solid #353c43}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;cursor:pointer;font-weight:500}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.hbtn .filebtn.main{background:var(--red);border-color:var(--red);color:#fff}
+.yt{display:flex;gap:8px;margin-top:8px}
+.yt input{flex:1;background:#1c2024;color:#fff;border-color:#353c43}
+.yt button{background:#1c2024;color:#fff;border-color:#353c43}
+</style>
+<header><div class="wrap">
+  <div>
+    <h1>Завантаження дільниці<b>.</b></h1>
+    <p>Відео → робочі зони → аналіз руху й присутності людини → відсоток часу, коли на дільниці йде робота. Відеофайл обробляється тільки у вашому браузері й нікуди не передається.</p>
+  </div>
+  <div>
+    <div class="hbtn">
+      <label class="filebtn main">Відкрити відео<input id="file" type="file" accept="video/*"></label>
+      <label class="filebtn">Відкрити проєкт<input id="projFile" type="file" accept=".json,application/json"></label>
+    </div>
+    <form class="yt" id="ytForm"><input id="ytUrl" type="url" placeholder="Посилання на YouTube" aria-label="Посилання на YouTube"><button type="submit">Відкрити</button></form>
+  </div>
+</div></header>
+
+<style>
+.main-grid{display:grid;gap:16px;padding-block:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.main-grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.stage{position:relative;background:#0b0d0f;border-radius:6px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+.stage video,.stage canvas,.stage #ytWrap,.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage video{object-fit:fill}
+.stage canvas{touch-action:none}
+.stage.draw canvas{cursor:crosshair}
+.stage.ytmode canvas{pointer-events:none}
+.empty{color:#aab4bd;text-align:center;padding:24px;max-width:44ch;position:relative}
+.empty b{display:block;color:#fff;font:700 22px/1.2 "Inter Tight",sans-serif;margin-bottom:6px}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.vbar .time{font-variant-numeric:tabular-nums;font-weight:600;margin-inline-start:auto}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.mbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px;background:var(--soft);border-radius:6px}
+.mbar>span{font-size:14px;font-weight:600;margin-inline-end:4px}
+.mbar button{padding:0 12px}
+.mbar button kbd{font:600 12px Inter,sans-serif;border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-inline-end:6px;opacity:.7}
+.mbar button.act{outline:3px solid var(--red);outline-offset:1px}
+</style>
+<main class="wrap main-grid">
+<section class="card" aria-label="Відео">
+  <div class="stage" id="stage">
+    <div class="empty" id="empty"><b>Перетягніть сюди відео з дільниці</b>або натисніть «Відкрити відео». Підходить запис зі статичної камери: телефон на штативі, IP-камера. Відео з YouTube відкривається за посиланням для ручної розмітки.</div>
+    <video id="vid" playsinline muted preload="auto" hidden></video>
+    <div id="ytWrap" hidden><div id="ytbox"></div></div>
+    <canvas id="ov"></canvas>
+  </div>
+  <div class="vbar">
+    <button id="play" disabled>▶ Відтворити</button>
+    <select id="rate" aria-label="Швидкість"><option value="1">1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select>
+    <button id="addZone" disabled>+ Робоча зона</button>
+    <span class="time" id="tnow">0:00 / 0:00</span>
+  </div>
+  <div class="mbar" id="mbar">
+    <span>Ручна розмітка</span>
+    <button class="dark" data-m="1"><kbd>1</kbd>Робота</button>
+    <button data-m="0" style="border-color:var(--red);color:var(--red)"><kbd>2</kbd>Простій</button>
+    <button data-m="2"><kbd>3</kbd>Відсутній</button>
+    <button data-m="-1"><kbd>4</kbd>Не рахувати</button>
+  </div>
+  <p class="hint" id="zhint">Зона — прямокутник, де відбувається робота: руки оператора, стіл, робочий орган верстата. Ручна розмітка: під час перегляду натискайте 1–4, коли змінюється стан, — кожна позначка діє до наступної. Для YouTube працює тільки ручна розмітка.</p>
+</section>
+
+<style>
+.readout{display:grid;gap:4px}
+.readout .lbl{font-size:14px;color:var(--mute)}
+.big{font:700 clamp(64px,9vw,104px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.big small{font-size:.45em;color:var(--mute)}
+.split{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--soft);margin:10px 0 6px}
+.split i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute)}
+.legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:6px;vertical-align:0}
+.zones{margin-top:16px;border-top:1px solid var(--line)}
+.zrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.zrow.on .zname{border-color:var(--ink)}
+.zrow input{width:100%}
+.zpct{font:700 20px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;min-width:4ch;text-align:end}
+.zrow button{padding:0 12px}
+.zsel{width:24px;height:24px;accent-color:var(--red)}
+</style>
+<aside class="card" aria-label="Результат">
+  <div class="readout">
+    <span class="lbl" id="selName">Коефіцієнт завантаження</span>
+    <div class="big" id="bigPct">—<small>%</small></div>
+    <div class="split" id="split"></div>
+    <div class="legend" id="legend"><span>Відкрийте відео, позначте зону й запустіть аналіз</span></div>
+  </div>
+  <div class="zones" id="zones"></div>
+</aside>
+</main>
+
+<style>
+.setgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.setgrid label{display:grid;gap:4px;font-size:14px;color:var(--mute);align-content:start}
+.setgrid label span{color:var(--ink);font-weight:500}
+.setgrid input,.setgrid select{width:100%}
+.runbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.prog{flex:1 1 220px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--red)}
+.ptxt{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+h2{font-size:22px;margin-bottom:12px}
+.thrrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
+.det{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:6px}
+.det .chk{font-weight:600}
+</style>
+<section class="wrap" style="padding-bottom:16px">
+ <div class="card">
+  <h2>Автоматичний аналіз</h2>
+  <div class="setgrid">
+    <label><span>Крок аналізу</span>
+      <select id="step"><option value="0.25">0,25 с — точно, повільно</option><option value="0.5" selected>0,5 с — оптимально</option><option value="1">1 с — довгі записи</option><option value="2">2 с — зміна й більше</option></select></label>
+    <label><span>Чутливість пікселя</span>
+      <select id="pix"><option value="15">Висока (тьмяне світло)</option><option value="25" selected>Середня</option><option value="40">Низька (шум, мерехтіння)</option></select></label>
+    <label><span>Початок, с</span><input id="t0" type="number" min="0" step="1" value="0"></label>
+    <label><span>Кінець, с</span><input id="t1" type="number" min="0" step="1" value="0"></label>
+  </div>
+  <div class="det">
+    <label class="chk"><input type="checkbox" id="useDet" checked>Розпізнавати людей у зоні — відділяє «немає людини» від «людина є, але не працює»</label>
+    <div class="setgrid" style="margin-top:8px">
+      <label><span>Перевіряти людей кожні</span><select id="detEvery"><option value="1">1 с</option><option value="2" selected>2 с</option><option value="5">5 с</option></select></label>
+      <label><span>Рух у зоні без людини</span><select id="noPerson"><option value="abs" selected>Відсутність (оцінюємо оператора)</option><option value="work">Робота (оцінюємо верстат)</option></select></label>
+      <label><span>Відсутність, коротша за, с — ігнорувати</span><input id="minAbs" type="number" min="0" step="1" value="8"></label>
+    </div>
+    <p class="hint">Модель розпізнавання (~4 МБ) завантажується один раз при першому аналізі. Людина рахується присутньою, якщо її силует перекриває зону.</p>
+  </div>
+  <div class="runbar">
+    <button class="main" id="run" disabled>Запустити аналіз</button>
+    <button id="stop" hidden>Зупинити</button>
+    <div class="prog"><i id="pbar"></i></div>
+    <span class="ptxt" id="ptxt"></span>
+  </div>
+  <h2 style="margin-top:22px">Класифікація</h2>
+  <div class="setgrid">
+    <label><span>Поріг руху для обраної зони, % площі</span>
+      <div class="thrrow"><input id="thr" type="range" min="0" max="100" step="1" value="40" aria-label="Поріг руху"><b id="thrv" style="font-variant-numeric:tabular-nums">—</b><button id="auto" title="Автоматичний поріг за методом Оцу">Авто</button></div></label>
+    <label><span>Мікропаузи, коротші за, с — це робота</span><input id="minIdle" type="number" min="0" step="1" value="5"></label>
+    <label><span>Рух, коротший за, с — це не робота</span><input id="minWork" type="number" min="0" step="0.5" value="1.5"></label>
+  </div>
+  <p class="hint">Поріг і фільтри перераховуються одразу, без повторного аналізу. Мікропаузи — короткі зупинки всередині операції. Короткий рух — хтось пройшов через зону.</p>
+ </div>
+</section>
+
+<style>
+.tlhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tlhead h2{margin:0}
+#tl{width:100%;display:block;cursor:pointer;touch-action:pan-y;border-radius:4px}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px;background:var(--soft);border-radius:6px}
+.selbar[hidden]{display:none}
+.selbar .ptxt{margin-inline-end:auto}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--red);flex:none}
+</style>
+<section class="wrap" style="padding-bottom:16px">
+ <div class="card">
+  <div class="tlhead">
+    <h2>Шкала часу</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="zoom" aria-label="Масштаб"><option value="0">Весь запис</option><option value="3600">1 год</option><option value="600">10 хв</option><option value="120">2 хв</option><option value="30">30 с</option></select>
+      <button id="undo" disabled>Скасувати правку</button>
+    </div>
+  </div>
+  <canvas id="tl" height="80"></canvas>
+  <div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--work)"></i>Робота</span><span><i class="sw" style="background:var(--red)"></i>Простій (людина є)</span><span><i class="sw" style="background:var(--abs)"></i>Відсутність людини</span><span><i class="sw" style="background:var(--excl)"></i>Не рахується</span><span>Сірі стовпчики — рух, червона лінія — поріг, темна риска — людина в зоні</span></div>
+  <div class="selbar" id="selbar" hidden>
+    <span class="ptxt" id="seltxt"></span>
+    <label class="chk"><input type="checkbox" id="allZones">усі зони</label>
+    <button class="dark" data-s="1">Робота</button>
+    <button data-s="0" style="border-color:var(--red);color:var(--red)">Простій</button>
+    <button data-s="2">Відсутність</button>
+    <button data-s="-1">Не рахувати</button>
+    <button data-s="auto">Як визначено автоматично</button>
+  </div>
+  <p class="hint">Клік — перейти до моменту. Протягніть по рядку зони — виділите ділянку й зможете вручну позначити її (обід і плановий перерв — «Не рахувати»).</p>
+ </div>
+</section>
+
+<style>
+.res{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.res{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.kpi{border-top:3px solid var(--ink);padding-top:8px}
+.kpi.r{border-color:var(--red)}
+.kpi b{display:block;font:700 28px/1.1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mute)}
+.brow{display:grid;grid-template-columns:8em minmax(0,1fr) 7em;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.brow .bt{height:16px;background:var(--soft);border-radius:3px;overflow:hidden}
+.brow .bt i{display:block;height:100%;background:var(--red)}
+.brow em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+td select{min-height:38px;width:100%;font-size:15px}
+.link{background:none;border:0;padding:0;min-height:0;color:var(--ink);text-decoration:underline;font-variant-numeric:tabular-nums}
+.exp{display:flex;flex-wrap:wrap;gap:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0b0d0f;color:#fff;padding:10px 16px;border-radius:6px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:min(560px,92vw);text-align:center}
+.toast.on{opacity:1}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<section class="wrap" style="padding-bottom:16px">
+ <div class="res">
+  <div class="card">
+    <h2 id="resTitle">Показники зони</h2>
+    <div class="kpis" id="kpis"><div class="kpi"><b>—</b><span>Немає даних</span></div></div>
+    <h3 style="font-size:17px;margin:20px 0 6px">Зупинки за тривалістю (частка часу втрат)</h3>
+    <div id="buckets"></div>
+  </div>
+  <div class="card">
+    <h2>Найдовші зупинки</h2>
+    <div class="scroll"><table class="stack" id="stops"><thead><tr><th>Початок</th><th>Тривалість</th><th>Тип</th><th>Причина</th></tr></thead><tbody></tbody></table></div>
+    <div id="reasons" style="margin-top:12px"></div>
+  </div>
+ </div>
+</section>
+
+<section class="wrap" style="padding-bottom:40px">
+ <div class="card">
+  <h2>Експорт</h2>
+  <div class="exp">
+    <button id="cpReport">Копіювати звіт</button>
+    <button id="cpCsv">Копіювати інтервали (CSV)</button>
+    <button id="dlCsv">Завантажити CSV</button>
+    <button id="dlRaw">Завантажити покадрові дані</button>
+    <button id="dlProj">Зберегти проєкт (.json)</button>
+  </div>
+  <p class="hint">Проєкт зберігає зони, результати аналізу, ручну розмітку, правки й причини — його можна відкрити пізніше без повторного аналізу (відео для перегляду відкрийте окремо). CSV вставляється в Excel чи Google Таблиці.</p>
+ </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const vid=$('vid'),ov=$('ov'),octx=ov.getContext('2d'),tl=$('tl'),tctx=tl.getContext('2d'),stage=$('stage');
+const REASONS=['—','Очікування матеріалу','Переналагодження','Пошук інструменту / деталі','Відсутність оператора','Обслуговування / поломка','Контроль якості','Переміщення','Інше'];
+const SN={1:'Робота',0:'Простій','2':'Відсутність','-1':'Не рахується'};
+const HUMAN_URL='https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js';
+const S={fileName:'',dur:0,vw:16,vh:9,zones:[],sel:0,res:null,ovr:{},marks:{},reasons:{},undo:[],nextId:1};
+// res: {t0,step,n,motion:{zid:Float32Array},presence:{zid:Float32Array}}
+let cls={},drawing=false,drawStart=null,drawCur=null,running=false,cancel=false,tsel=null,yt=null,human=null;
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
+const fmtD=s=>s<60?`${Math.round(s)} с`:s<3600?`${Math.floor(s/60)} хв ${Math.round(s%60)} с`:`${Math.floor(s/3600)} год ${Math.round(s%3600/60)} хв`;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),ms||2400)}
+const hasData=z=>!!S.res&&(z.manual?!!S.marks[z.id]?.length:!!S.res.motion[z.id]);
+
+/* ---------- плеєр: файл або YouTube ---------- */
+const P={
+  get t(){return yt?(yt.getCurrentTime?.()||0):vid.currentTime},
+  set t(v){v=Math.max(0,Math.min(S.dur||0,v));if(yt)yt.seekTo(v,true);else vid.currentTime=v;setTimeout(drawAll,60)},
+  get paused(){return yt?yt.getPlayerState?.()!==1:vid.paused},
+  play(){yt?yt.playVideo():vid.play()},pause(){yt?yt.pauseVideo():vid.pause()},
+  rate(r){if(yt){const ok=Math.min(2,r);yt.setPlaybackRate(ok);if(r>2)toast('YouTube дозволяє швидкість до 2×')}else vid.playbackRate=r}
+};
+function setPlaying(on){$('play').textContent=on?'❚❚ Пауза':'▶ Відтворити';if(on)loop();else drawAll()}
+function loop(){if(P.paused||running)return;drawAll();requestAnimationFrame(loop)}
+function resetData(){S.res=null;S.ovr={};S.marks={};S.reasons={};S.undo=[];cls={};S.zones=[];S.sel=0}
+
+function loadVideo(f){
+  if(!f||!/^video\//.test(f.type)&&!/\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name)){toast('Це не схоже на відеофайл');return}
+  closeYT();
+  if(vid.src)URL.revokeObjectURL(vid.src);
+  if(!(S.res&&S.fileName===f.name))resetData();
+  S.fileName=f.name;vid.src=URL.createObjectURL(f);vid.hidden=false;$('empty').hidden=true;
+}
+$('file').addEventListener('change',e=>{loadVideo(e.target.files[0]);e.target.value=''});
+stage.addEventListener('dragover',e=>e.preventDefault());
+stage.addEventListener('drop',e=>{e.preventDefault();loadVideo(e.dataTransfer.files[0])});
+vid.addEventListener('loadedmetadata',()=>{
+  S.dur=vid.duration;S.vw=vid.videoWidth||16;S.vh=vid.videoHeight||9;
+  stage.style.aspectRatio=`${S.vw}/${S.vh}`;
+  $('t0').max=$('t1').max=Math.floor(S.dur);
+  if(!S.res){$('t0').value=0;$('t1').value=Math.floor(S.dur*10)/10}
+  ['play','addZone','run'].forEach(i=>$(i).disabled=false);
+  sizeCanvases();refresh();
+});
+vid.addEventListener('error',()=>{if(vid.src)toast('Браузер не може відтворити цей формат. Спробуйте MP4 (H.264).')});
+$('play').addEventListener('click',()=>P.paused?P.play():P.pause());
+vid.addEventListener('play',()=>setPlaying(true));
+vid.addEventListener('pause',()=>setPlaying(false));
+vid.addEventListener('seeked',()=>{if(!running)drawAll()});
+$('rate').addEventListener('change',e=>P.rate(+e.target.value));
+
+/* YouTube */
+function ytId(u){u=String(u).trim();const m=u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:/^[\w-]{11}$/.test(u)?u:null}
+let ytApi=null;
+function loadYTApi(){
+  if(window.YT?.Player)return Promise.resolve();
+  if(ytApi)return ytApi;
+  ytApi=new Promise((res,rej)=>{
+    const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev?.();res()};
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej();document.head.appendChild(s);
+    setTimeout(()=>rej(),10000);
+  });
+  ytApi.catch(()=>ytApi=null);return ytApi;
+}
+function closeYT(){if(yt){try{yt.destroy()}catch{}yt=null}$('ytWrap').hidden=true;$('ytWrap').innerHTML='<div id="ytbox"></div>';stage.classList.remove('ytmode')}
+$('ytForm').addEventListener('submit',async e=>{
+  e.preventDefault();const id=ytId($('ytUrl').value);
+  if(!id){toast('Не вдалося розпізнати посилання YouTube');return}
+  try{await loadYTApi()}catch{toast('YouTube не завантажився. У вікні перегляду Claude вбудовування сторонніх сайтів заблоковане — відкрийте інструмент з GitHub Pages або збережіть відео файлом.',7000);return}
+  vid.pause();vid.hidden=true;if(vid.src){URL.revokeObjectURL(vid.src);vid.removeAttribute('src');vid.load()}
+  closeYT();resetData();S.fileName='YouTube '+id;
+  $('empty').hidden=true;$('ytWrap').hidden=false;stage.classList.add('ytmode');stage.style.aspectRatio='16/9';S.vw=16;S.vh=9;
+  yt=new YT.Player('ytbox',{videoId:id,playerVars:{rel:0,playsinline:1,modestbranding:1},events:{
+    onReady:()=>{S.dur=yt.getDuration()||0;$('play').disabled=false;$('addZone').disabled=true;$('run').disabled=true;$('t0').value=0;$('t1').value=Math.floor(S.dur);
+      toast('YouTube: тільки ручна розмітка. Запустіть відео й натискайте 1–4, коли змінюється стан.',5000);refresh()},
+    onStateChange:ev=>{if(!S.dur)S.dur=yt.getDuration()||0;setPlaying(ev.data===1)},
+    onError:ev=>toast(ev.data===101||ev.data===150?'Власник заборонив вбудовувати це відео. Збережіть його файлом.':'Помилка YouTube: '+ev.data,6000)}});
+});
+
+document.addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey&&e.key.toLowerCase()!=='z'||e.altKey)return;
+  if(e.code==='Space'&&S.dur&&!running){e.preventDefault();P.paused?P.play():P.pause()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
+  const mk={'1':1,'2':0,'3':2,'4':-1}[e.key];if(mk!==undefined&&S.dur){e.preventDefault();mark(mk)}
+  if(e.key==='Escape'){tsel=null;$('selbar').hidden=true;drawing=false;stage.classList.remove('draw');drawAll()}
+});
+
+/* ---------- ручна розмітка ---------- */
+function ensureGrid(){if(!S.res){const step=0.5;S.res={t0:0,step,n:Math.max(1,Math.ceil(S.dur/step)),motion:{},presence:{}}}}
+function mark(s){
+  if(!S.dur||running)return;
+  let z=S.zones.find(z=>z.manual);
+  if(!z){z={id:'z'+(S.nextId++),name:'Ручна розмітка',manual:true,x:0,y:0,w:0,h:0,thr:1};S.zones.push(z)}
+  ensureGrid();pushUndo();
+  const t=+P.t.toFixed(2),L=(S.marks[z.id]=S.marks[z.id]||[]).filter(m=>Math.abs(m.t-t)>0.05);
+  L.push({t,s});L.sort((a,b)=>a.t-b.t);S.marks[z.id]=L;
+  S.sel=S.zones.indexOf(z);
+  document.querySelectorAll('#mbar button').forEach(b=>b.classList.toggle('act',+b.dataset.m===s));
+  toast(`${fmt(t)} — ${SN[s]}`,1200);refresh();
+}
+$('mbar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)mark(+b.dataset.m)});
+
+/* ---------- зони ---------- */
+$('addZone').addEventListener('click',()=>{drawing=true;stage.classList.add('draw');toast('Протягніть прямокутник на кадрі')});
+function ovPos(e){const r=ov.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}}
+ov.addEventListener('pointerdown',e=>{
+  if(!drawing){const p=ovPos(e);const k=S.zones.findIndex(z=>!z.manual&&p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h);if(k>=0){S.sel=k;refresh()}return}
+  ov.setPointerCapture(e.pointerId);drawStart=drawCur=ovPos(e);
+});
+ov.addEventListener('pointermove',e=>{if(drawing&&drawStart){drawCur=ovPos(e);drawOverlay()}});
+ov.addEventListener('pointerup',()=>{
+  if(!drawing||!drawStart)return;
+  const x=Math.min(drawStart.x,drawCur.x),y=Math.min(drawStart.y,drawCur.y),w=Math.abs(drawCur.x-drawStart.x),h=Math.abs(drawCur.y-drawStart.y);
+  drawing=false;drawStart=null;stage.classList.remove('draw');
+  if(w<.02||h<.02){toast('Зона замала — протягніть більший прямокутник');drawOverlay();return}
+  S.zones.push({id:'z'+(S.nextId++),name:'Зона '+(S.zones.filter(z=>!z.manual).length+1),x,y,w,h,thr:1});
+  S.sel=S.zones.length-1;
+  if(S.res&&Object.keys(S.res.motion).length)toast('Нова зона з’явиться в результатах після повторного аналізу');
+  refresh();
+});
+function renderZones(){
+  const box=$('zones');
+  if(!S.zones.length){box.innerHTML='<p class="hint">Зон ще немає. Без зон аналізується весь кадр.</p>';return}
+  box.innerHTML=S.zones.map((z,k)=>{const st=stats(z.id);return`<div class="zrow${k===S.sel?' on':''}">
+    <input type="radio" name="zs" class="zsel" data-k="${k}" ${k===S.sel?'checked':''} aria-label="Обрати зону">
+    <input type="text" class="zname" id="zn_${esc(z.id)}" data-k="${k}" value="${esc(z.name)}" aria-label="Назва зони">
+    <span class="zpct">${st?Math.round(st.util*100)+'%':'—'}</span>
+    <button data-del="${k}" aria-label="Видалити">✕</button></div>`}).join('');
+}
+$('zones').addEventListener('input',e=>{if(e.target.classList.contains('zname')){S.zones[+e.target.dataset.k].name=e.target.value;drawOverlay();renderResults();drawTimeline()}});
+$('zones').addEventListener('change',e=>{if(e.target.classList.contains('zsel')){S.sel=+e.target.dataset.k;refresh()}});
+$('zones').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;const z=S.zones[+d];S.zones.splice(+d,1);delete cls[z.id];delete S.marks[z.id];if(S.res){delete S.res.motion[z.id];delete S.res.presence[z.id]}S.sel=Math.max(0,Math.min(S.sel,S.zones.length-1));refresh()});
+
+/* ---------- розпізнавання людей ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function loadHuman(){
+  if(human)return human;
+  if(!window.Human)await loadScript(HUMAN_URL);
+  const h=new Human.Human({modelBasePath:new URL('models/',location.href).href,debug:false,warmup:'none',cacheSensitivity:0,
+    face:{enabled:false},body:{enabled:false},hand:{enabled:false},gesture:{enabled:false},segmentation:{enabled:false},filter:{enabled:false},
+    object:{enabled:true,modelPath:'centernet.json',minConfidence:0.2,iouThreshold:0.4,maxDetected:20,skipFrames:0,skipTime:0}});
+  // ваги моделі лежать як base64-текст (centernet.bin.txt) — підміняємо запит до centernet.bin
+  if(!window.fetch.__w){const of=window.fetch.bind(window),nf=async(u,o)=>{const s=typeof u==='string'?u:u.url||String(u);
+    if(/centernet\.bin(\?|$)/.test(s)){const r=await of(new URL('models/centernet.bin.txt',location.href).href);if(!r.ok)throw new Error('weights');const bin=atob((await r.text()).trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return new Response(b,{status:200,headers:{'Content-Type':'application/octet-stream'}})}
+    return of(u,o)};nf.__w=1;window.fetch=nf}
+  await h.load();human=h;return h;
+}
+
+/* ---------- аналіз ---------- */
+function seek(t){if(Math.abs(vid.currentTime-t)<1e-3)t+=0.002;return new Promise(r=>{let done=false;const f=()=>{if(done)return;done=true;vid.removeEventListener('seeked',f);clearTimeout(h);r()};const h=setTimeout(f,3000);vid.addEventListener('seeked',f);vid.currentTime=t})}
+$('run').addEventListener('click',analyze);
+$('stop').addEventListener('click',()=>cancel=true);
+async function analyze(){
+  if(!S.dur||running||yt)return;
+  if(!S.zones.some(z=>!z.manual)){S.zones.push({id:'z'+(S.nextId++),name:'Весь кадр',x:0,y:0,w:1,h:1,thr:1});S.sel=S.zones.length-1}
+  const zs=S.zones.filter(z=>!z.manual);
+  const step=+$('step').value,pix=+$('pix').value;
+  let t0=Math.max(0,+$('t0').value||0),t1=Math.min(S.dur,+$('t1').value||S.dur);
+  if(t1-t0<step*4){toast('Замалий інтервал для аналізу');return}
+  const n=Math.floor((t1-t0)/step)+1;
+  const W=Math.min(360,S.vw),H=Math.max(1,Math.round(W*S.vh/S.vw));
+  const c=document.createElement('canvas');c.width=W;c.height=H;const cx=c.getContext('2d',{willReadFrequently:true});
+  const Z=zs.map(z=>{const x=Math.floor(z.x*W),y=Math.floor(z.y*H),w=Math.max(2,Math.floor(z.w*W)),h=Math.max(2,Math.floor(z.h*H));return{id:z.id,z,x,y,w:Math.min(w,W-x),h:Math.min(h,H-y)}});
+  const prev=Z.map(r=>new Float32Array(r.w*r.h)),cur=Z.map(r=>new Float32Array(r.w*r.h)),pm=Z.map(()=>0);
+  const motion={},presence={};Z.forEach(r=>motion[r.id]=new Float32Array(n));
+  running=true;cancel=false;P.pause();
+  $('run').disabled=true;$('stop').hidden=false;$('addZone').disabled=true;$('play').disabled=true;
+  let det=null;
+  if($('useDet').checked){
+    $('ptxt').textContent='Завантаження моделі розпізнавання людей…';
+    try{det=await loadHuman();Z.forEach(r=>presence[r.id]=new Float32Array(n))}
+    catch(err){det=null;toast('Модель розпізнавання не завантажилась — аналіз іде тільки за рухом',5000)}
+  }
+  const DW=Math.min(640,S.vw),DH=Math.round(DW*S.vh/S.vw),dc=document.createElement('canvas');dc.width=DW;dc.height=DH;const dctx=dc.getContext('2d');
+  const detK=Math.max(1,Math.round(+$('detEvery').value/step)),lastP=Z.map(()=>0);
+  const tS=performance.now();let i=0;
+  for(;i<n;i++){
+    if(cancel)break;
+    await seek(Math.min(t0+i*step,S.dur-0.05));
+    cx.drawImage(vid,0,0,W,H);
+    const d=cx.getImageData(0,0,W,H).data;
+    Z.forEach((r,k)=>{
+      const p=prev[k],q=cur[k];let j=0,sum=0;
+      for(let y=r.y;y<r.y+r.h;y++){let o=(y*W+r.x)*4;for(let x=0;x<r.w;x++,o+=4,j++){const g=d[o]*.299+d[o+1]*.587+d[o+2]*.114;q[j]=g;sum+=g}}
+      const m=sum/j;
+      if(i>0){let ch=0;const dm=m-pm[k];for(let t=0;t<j;t++)if(Math.abs(q[t]-p[t]-dm)>pix)ch++;motion[r.id][i]=ch/j*100}
+      pm[k]=m;prev[k]=q;cur[k]=p;
+    });
+    if(det){
+      if(i%detK===0){
+        dctx.drawImage(vid,0,0,DW,DH);
+        try{const res=await det.detect(dc);const ps=(res.object||[]).filter(o=>o.label==='person');
+          Z.forEach((r,k)=>{const z=r.z,za=z.w*z.h;let best=0;
+            for(const o of ps){const [bx,by,bw,bh]=o.boxRaw,ix=Math.max(0,Math.min(z.x+z.w,bx+bw)-Math.max(z.x,bx)),iy=Math.max(0,Math.min(z.y+z.h,by+bh)-Math.max(z.y,by));best=Math.max(best,ix*iy/Math.min(za,bw*bh||1))}
+            lastP[k]=best});
+        }catch{}
+      }
+      Z.forEach((r,k)=>presence[r.id][i]=lastP[k]);
+    }
+    if(i%5===0||i===n-1){
+      const el=(performance.now()-tS)/1000,left=el/(i+1)*(n-i-1);
+      $('pbar').style.width=((i+1)/n*100).toFixed(1)+'%';
+      $('ptxt').textContent=`${i+1} / ${n} кадрів · залишилось ≈ ${fmtD(left)}`;
+      if(i%25===0)drawOverlay();
+    }
+  }
+  running=false;$('run').disabled=false;$('stop').hidden=true;$('addZone').disabled=false;$('play').disabled=false;
+  if(i<2){$('ptxt').textContent='Аналіз перервано';return}
+  Object.values(motion).forEach(m=>m[0]=m[1]);
+  for(const k in motion)motion[k]=motion[k].slice(0,i);
+  for(const k in presence)presence[k]=presence[k].slice(0,i);
+  S.res={t0,step,n:i,motion,presence};S.ovr={};S.reasons={};S.undo=[];
+  zs.forEach(z=>{if(motion[z.id])z.thr=otsu(motion[z.id])});
+  $('ptxt').textContent=`Готово: ${fmtD(i*step)} відео за ${fmtD((performance.now()-tS)/1000)}${det?' · з розпізнаванням людей':''}${cancel?' (зупинено вручну)':''}`;
+  refresh();
+}
+function otsu(m){
+  const L=Array.from(m,v=>Math.log10(v+0.05)),B=64;let lo=Infinity,hi=-Infinity;
+  for(const v of L){if(v<lo)lo=v;if(v>hi)hi=v}
+  if(hi-lo<.3)return 1;
+  const h=new Float64Array(B);for(const v of L)h[Math.min(B-1,Math.floor((v-lo)/(hi-lo)*B))]++;
+  let tot=L.length,sAll=0;for(let b=0;b<B;b++)sAll+=b*h[b];
+  let wB=0,sB=0,best=0,bi=B/2;
+  for(let b=0;b<B;b++){wB+=h[b];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=b*h[b];const mB=sB/wB,mF=(sAll-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;bi=b}}
+  const t=10**(lo+(bi+1)/B*(hi-lo))-0.05;
+  return Math.min(30,Math.max(0.2,+t.toFixed(2)));
+}
+
+/* ---------- класифікація: 1 робота, 0 простій, 2 відсутність, -1 не рахується ---------- */
+const PRES_T=0.15;
+const s2t=s=>+(0.05*10**(s/100*3)).toFixed(2),t2s=t=>Math.round(Math.log10(t/0.05)/3*100);
+function runs(a,val,min,to){let i=0;while(i<a.length){if(a[i]!==val){i++;continue}let j=i;while(j<a.length&&a[j]===val)j++;if(j-i<min)a.fill(to,i,j);i=j}}
+function classifyAll(){
+  cls={};if(!S.res)return;
+  const {step,n,t0}=S.res,minW=Math.round((+$('minWork').value||0)/step),minI=Math.round((+$('minIdle').value||0)/step),minA=Math.round((+$('minAbs').value||0)/step),machine=$('noPerson').value==='work';
+  S.zones.forEach(z=>{
+    let a;
+    if(z.manual){
+      const M=S.marks[z.id];if(!M?.length)return;
+      a=new Int8Array(n).fill(-1);let k=-1;
+      for(let i=0;i<n;i++){const t=t0+i*step;while(k+1<M.length&&M[k+1].t<=t+1e-6)k++;if(k>=0)a[i]=M[k].s}
+    }else{
+      const m=S.res.motion[z.id];if(!m)return;
+      a=new Int8Array(n);for(let i=0;i<n;i++)a[i]=m[i]>z.thr?1:0;
+      runs(a,1,minW,0);runs(a,0,minI,1);
+      const pr=S.res.presence?.[z.id];
+      if(pr){const p=new Int8Array(n);for(let i=0;i<n;i++)p[i]=pr[i]>=PRES_T?1:0;runs(p,0,minA,1);
+        for(let i=0;i<n;i++)if(!p[i])a[i]=machine&&a[i]===1?1:2}
+    }
+    const auto=a.slice();
+    (S.ovr[z.id]||[]).forEach(o=>{const i0=Math.max(0,Math.ceil((o.a-t0)/step)),i1=Math.min(n-1,Math.floor((o.b-t0)/step));for(let i=i0;i<=i1;i++)a[i]=o.s==null?auto[i]:o.s});
+    cls[z.id]=a;
+  });
+}
+function segs(a,step,t0){const out=[];let i=0;while(i<a.length){let j=i;while(j<a.length&&a[j]===a[i])j++;out.push({s:a[i],a:t0+i*step,b:t0+j*step,d:(j-i)*step,i});i=j}return out}
+function stats(id){
+  const a=cls[id];if(!a)return null;const {step,t0}=S.res;const c={1:0,0:0,2:0,'-1':0};
+  for(const v of a)c[v]++;
+  const sg=segs(a,step,t0),stops=sg.filter(s=>s.s===0||s.s===2),base=c[1]+c[0]+c[2];
+  return{work:c[1]*step,idle:c[0]*step,abs:c[2]*step,excl:c[-1]*step,total:a.length*step,util:base?c[1]/base:0,stops,sg};
+}
+const reasonOf=(zid,s)=>S.reasons[zid+'@'+s.a.toFixed(2)]||(s.s===2?'Відсутність оператора':'—');
+['minIdle','minWork','minAbs','noPerson'].forEach(i=>$(i).addEventListener('input',()=>{classifyAll();refreshViews()}));
+$('thr').addEventListener('input',e=>{const z=S.zones[S.sel];if(!z)return;z.thr=s2t(+e.target.value);classifyAll();refreshViews()});
+$('auto').addEventListener('click',()=>{const z=S.zones[S.sel];if(!z||!S.res?.motion[z.id])return;z.thr=otsu(S.res.motion[z.id]);refresh()});
+
+/* ---------- шкала часу ---------- */
+const ROW=78,TOP=18;
+const rowsZ=()=>S.zones.filter(hasData);
+function view(){
+  if(!S.res)return{a:0,b:S.dur||1};
+  const A=S.res.t0,Bv=S.res.t0+S.res.n*S.res.step,span=+$('zoom').value;
+  if(!span||span>=Bv-A)return{a:A,b:Bv};
+  let a=P.t-span/2;a=Math.max(A,Math.min(Bv-span,a));return{a,b:a+span};
+}
+function sizeCanvases(){
+  const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr);
+  const rows=Math.max(1,rowsZ().length);
+  const w=tl.clientWidth;tl.style.height=(rows*ROW+22)+'px';tl.width=Math.round(w*dpr);tl.height=Math.round((rows*ROW+22)*dpr);
+  drawAll();
+}
+const ro=new ResizeObserver(sizeCanvases);ro.observe(stage);ro.observe(tl);
+function drawTimeline(){
+  const dpr=devicePixelRatio||1,W=tl.width/dpr,ctx=tctx;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,tl.height/dpr);
+  const ink=css('--ink'),mute=css('--mute'),red=css('--red'),work=css('--work'),excl=css('--excl'),soft=css('--soft'),abs=css('--abs');
+  const COL={1:work,0:red,2:abs,'-1':excl};
+  ctx.font='600 13px Inter,sans-serif';
+  if(!S.res){ctx.fillStyle=mute;ctx.fillText('Тут з’явиться результат: рух у кожній зоні та смуга станів',4,30);return}
+  const v=view(),X=t=>(t-v.a)/(v.b-v.a)*W,{step,t0,n}=S.res;
+  const zs=rowsZ();
+  zs.forEach((z,r)=>{
+    const y0=r*ROW,a=cls[z.id],gh=ROW-TOP-24,st=stats(z.id);
+    ctx.fillStyle=S.zones.indexOf(z)===S.sel?ink:mute;ctx.font='600 13px Inter,sans-serif';ctx.fillText(z.name||'Зона',2,y0+13);
+    if(st){const t=Math.round(st.util*100)+'%';ctx.fillText(t,W-ctx.measureText(t).width-2,y0+13)}
+    ctx.fillStyle=soft;ctx.fillRect(0,y0+TOP,W,gh);
+    const i0=Math.max(0,Math.floor((v.a-t0)/step)),i1=Math.min(n-1,Math.ceil((v.b-t0)/step)),px=(i1-i0+1)/W;
+    if(z.manual){
+      ctx.fillStyle=mute;ctx.font='13px Inter,sans-serif';ctx.fillText('ручна розмітка',8,y0+TOP+gh/2+5);
+      ctx.fillStyle=ink;(S.marks[z.id]||[]).forEach(m=>{const x=X(m.t);if(x>=0&&x<=W)ctx.fillRect(x,y0+TOP,1.5,gh)});
+    }else{
+      const m=S.res.motion[z.id],pr=S.res.presence?.[z.id];
+      let ymax=z.thr*3;for(let i=0;i<n;i+=Math.max(1,Math.floor(n/2000)))ymax=Math.max(ymax,Math.min(m[i],z.thr*8));
+      ctx.fillStyle=mute;
+      for(let x=0;x<W;x++){let mx=0;
+        if(px<1)mx=m[Math.min(n-1,Math.floor(i0+x*px))];
+        else{const s=Math.floor(i0+x*px),e=Math.min(i1,Math.floor(i0+(x+1)*px));for(let i=s;i<=Math.max(s,e);i++)if(m[i]>mx)mx=m[i]}
+        const h=Math.min(1,mx/ymax)*gh;ctx.fillRect(x,y0+TOP+gh-h,1,h)}
+      const ty=y0+TOP+gh-Math.min(1,z.thr/ymax)*gh;ctx.strokeStyle=red;ctx.setLineDash([4,3]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,ty);ctx.lineTo(W,ty);ctx.stroke();ctx.setLineDash([]);
+      if(pr){ctx.fillStyle=ink;for(let x=0;x<W;x++){const i=Math.min(n-1,Math.floor(i0+x*px));if(pr[i]>=PRES_T)ctx.fillRect(x,y0+TOP,1,3)}}
+    }
+    if(a)st.sg.forEach(s=>{if(s.b<v.a||s.a>v.b)return;ctx.fillStyle=COL[s.s];const xa=X(s.a),xb=X(s.b);ctx.fillRect(xa,y0+TOP+gh+4,Math.max(1,xb-xa),14)});
+    if(tsel&&(tsel.all||tsel.row===r)){ctx.fillStyle='rgba(232,37,26,.18)';const xa=X(Math.min(tsel.a,tsel.b)),xb=X(Math.max(tsel.a,tsel.b));ctx.fillRect(xa,y0,xb-xa,ROW-4)}
+  });
+  const H=zs.length*ROW;ctx.fillStyle=mute;ctx.font='12px Inter,sans-serif';
+  const span=v.b-v.a,steps=[1,5,10,30,60,120,300,600,900,1800,3600,7200];const tk=steps.find(s=>span/s<=8)||7200;
+  for(let t=Math.ceil(v.a/tk)*tk;t<=v.b;t+=tk){const x=X(t);ctx.fillRect(x,H,1,5);const l=fmt(t),lw=ctx.measureText(l).width;ctx.fillText(l,Math.min(W-lw,Math.max(0,x-lw/2)),H+18)}
+  const cx=X(P.t);if(cx>=0&&cx<=W){ctx.fillStyle=red;ctx.fillRect(cx-1,0,2,H)}
+}
+let tdown=null;
+function tlTime(e){const r=tl.getBoundingClientRect(),v=view();return v.a+(e.clientX-r.left)/r.width*(v.b-v.a)}
+function selText(){const z=rowsZ()[tsel.row];return`${fmt(tsel.a)} – ${fmt(tsel.b)} (${fmtD(tsel.b-tsel.a)}) · ${tsel.all?'усі зони':z?.name||''}`}
+tl.addEventListener('pointerdown',e=>{if(!S.res)return;const r=tl.getBoundingClientRect();tdown={x:e.clientX,t:tlTime(e),row:Math.floor((e.clientY-r.top)/ROW)};tl.setPointerCapture(e.pointerId)});
+tl.addEventListener('pointermove',e=>{if(!tdown)return;if(Math.abs(e.clientX-tdown.x)>5){tsel={a:tdown.t,b:tlTime(e),row:tdown.row,all:$('allZones').checked};drawTimeline()}});
+tl.addEventListener('pointerup',e=>{
+  if(!tdown)return;const d=tdown;tdown=null;
+  if(Math.abs(e.clientX-d.x)<=5){P.t=d.t;return}
+  const zs=rowsZ();if(!zs[d.row])return;
+  S.sel=S.zones.indexOf(zs[d.row]);
+  tsel={a:Math.min(d.t,tlTime(e)),b:Math.max(d.t,tlTime(e)),row:d.row,all:$('allZones').checked};
+  $('seltxt').textContent=selText();$('selbar').hidden=false;refresh();
+});
+$('allZones').addEventListener('change',e=>{if(tsel){tsel.all=e.target.checked;$('seltxt').textContent=selText();drawTimeline()}});
+function pushUndo(){S.undo.push(JSON.stringify({ovr:S.ovr,marks:S.marks}));if(S.undo.length>200)S.undo.shift()}
+$('selbar').addEventListener('click',e=>{
+  const s=e.target.dataset.s;if(s==null||!tsel)return;
+  pushUndo();
+  const ids=tsel.all?rowsZ().map(z=>z.id):[S.zones[S.sel].id];
+  ids.forEach(id=>(S.ovr[id]=S.ovr[id]||[]).push({a:tsel.a,b:tsel.b,s:s==='auto'?null:+s}));
+  tsel=null;$('selbar').hidden=true;classifyAll();refreshViews();
+});
+function undo(){if(!S.undo.length)return;const u=JSON.parse(S.undo.pop());S.ovr=u.ovr;S.marks=u.marks;refresh()}
+$('undo').addEventListener('click',undo);
+$('zoom').addEventListener('change',drawTimeline);
+
+/* ---------- накладання на відео ---------- */
+function drawOverlay(){
+  const dpr=devicePixelRatio||1,W=ov.width,H=ov.height,c=octx;c.clearRect(0,0,W,H);
+  if(!S.dur)return;
+  const red=css('--red');let idx=-1;
+  if(S.res)idx=Math.round((P.t-S.res.t0)/S.res.step);
+  c.font=`600 ${13*dpr}px Inter,sans-serif`;
+  const COL={1:'#ffffff',0:red,2:'#f2a39c','-1':'#9aa5ae'},LB={1:' · робота',0:' · простій',2:' · немає людини','-1':' · не рахується'};
+  const stAt=z=>{const a=cls[z.id];return a&&idx>=0&&idx<a.length?a[idx]:null};
+  S.zones.filter(z=>!z.manual).forEach(z=>{
+    const k=S.zones.indexOf(z),st=stAt(z),col=st==null?'#ffd400':COL[st];
+    c.lineWidth=(k===S.sel?3:2)*dpr;c.strokeStyle=col;c.strokeRect(z.x*W,z.y*H,z.w*W,z.h*H);
+    const lab=(z.name||'Зона')+(st==null?'':LB[st]),tw=c.measureText(lab).width+12*dpr;
+    c.fillStyle=col;c.fillRect(z.x*W,Math.max(0,z.y*H-22*dpr),tw,22*dpr);
+    c.fillStyle=st===0?'#fff':'#0b0d0f';c.fillText(lab,z.x*W+6*dpr,Math.max(0,z.y*H-22*dpr)+15*dpr);
+  });
+  const mz=S.zones.find(z=>z.manual);
+  if(mz){const st=stAt(mz);if(st!=null){const lab='Розмітка'+LB[st],tw=c.measureText(lab).width+16*dpr;c.fillStyle=COL[st];c.fillRect(8*dpr,H-34*dpr,tw,26*dpr);c.fillStyle=st===0?'#fff':'#0b0d0f';c.fillText(lab,16*dpr,H-16*dpr)}}
+  if(drawing&&drawStart&&drawCur){c.setLineDash([6*dpr,4*dpr]);c.strokeStyle='#ffd400';c.lineWidth=2*dpr;c.strokeRect(drawStart.x*W,drawStart.y*H,(drawCur.x-drawStart.x)*W,(drawCur.y-drawStart.y)*H);c.setLineDash([])}
+  $('tnow').textContent=`${fmt(P.t)} / ${fmt(S.dur)}`;
+}
+function drawAll(){drawOverlay();drawTimeline()}
+
+/* ---------- результати ---------- */
+const BK=[[0,30,'до 30 с'],[30,120,'30 с – 2 хв'],[120,300,'2 – 5 хв'],[300,900,'5 – 15 хв'],[900,1e9,'понад 15 хв']];
+function renderResults(){
+  const z=S.zones[S.sel],st=z&&stats(z.id);
+  $('selName').textContent=z?`Коефіцієнт завантаження · ${z.name||'Зона'}`:'Коефіцієнт завантаження';
+  if(!st){$('bigPct').innerHTML='—<small>%</small>';$('split').innerHTML='';$('legend').innerHTML=`<span>${S.res&&z?'Для цієї зони немає даних — запустіть аналіз або почніть розмітку':'Відкрийте відео, позначте зону й запустіть аналіз — або розмічайте вручну клавішами 1–4'}</span>`;
+    $('kpis').innerHTML='<div class="kpi"><b>—</b><span>Немає даних</span></div>';$('buckets').innerHTML='';$('stops').tBodies[0].innerHTML='';$('reasons').innerHTML='';$('resTitle').textContent='Показники зони';return}
+  $('bigPct').innerHTML=`${(st.util*100).toFixed(1).replace('.',',')}<small>%</small>`;
+  const T=st.total||1;
+  $('split').innerHTML=`<i style="width:${st.work/T*100}%;background:var(--work)"></i><i style="width:${st.idle/T*100}%;background:var(--red)"></i><i style="width:${st.abs/T*100}%;background:var(--abs)"></i><i style="width:${st.excl/T*100}%;background:var(--excl)"></i>`;
+  $('legend').innerHTML=`<span><i class="sw" style="background:var(--work)"></i>Робота <b>${fmt(st.work)}</b></span><span><i class="sw" style="background:var(--red)"></i>Простій <b>${fmt(st.idle)}</b></span><span><i class="sw" style="background:var(--abs)"></i>Відсутність <b>${fmt(st.abs)}</b></span>${st.excl?`<span><i class="sw" style="background:var(--excl)"></i>Не рахується <b>${fmt(st.excl)}</b></span>`:''}`;
+  $('resTitle').textContent=`Показники · ${z.name||'Зона'}`;
+  const base=st.work+st.idle+st.abs||1,ds=st.stops.map(s=>s.d),avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0,mx=ds.length?Math.max(...ds):0;
+  const k=[[fmt(base),'Час спостереження'],[fmt(st.work),'Робота'],[`${fmt(st.idle)} · ${Math.round(st.idle/base*100)}%`,'Простій, людина є',1],[`${fmt(st.abs)} · ${Math.round(st.abs/base*100)}%`,'Відсутність людини',1],[st.stops.length,'Кількість зупинок',1],[fmtD(avg),'Середня зупинка'],[fmtD(mx),'Найдовша зупинка',1]];
+  $('kpis').innerHTML=k.map(([v,l,r])=>`<div class="kpi${r?' r':''}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  const lost=st.idle+st.abs||1,bt=BK.map(([lo,hi,l])=>{const f=ds.filter(d=>d>=lo&&d<hi);return{l,c:f.length,t:f.reduce((a,b)=>a+b,0)}});
+  $('buckets').innerHTML=bt.map(b=>`<div class="brow"><span>${b.l}</span><div class="bt"><i style="width:${b.t/lost*100}%"></i></div><em>${b.c} шт · ${Math.round(b.t/lost*100)}%</em></div>`).join('');
+  const top=[...st.stops].sort((a,b)=>b.d-a.d).slice(0,15);
+  $('stops').tBodies[0].innerHTML=top.length?top.map(s=>{const key=z.id+'@'+s.a.toFixed(2),r=reasonOf(z.id,s);return`<tr><td class="n"><button class="link" data-t="${s.a}">${fmt(s.a)}</button></td><td class="n">${fmtD(s.d)}</td><td>${s.s===2?'Немає людини':'Простій'}</td><td><select data-key="${esc(key)}" aria-label="Причина зупинки">${REASONS.map(o=>`<option${o===r?' selected':''}>${esc(o)}</option>`).join('')}</select></td></tr>`}).join(''):'<tr><td colspan="4">Зупинок не виявлено</td></tr>';
+  const rs={};st.stops.forEach(s=>{const r=reasonOf(z.id,s);if(r!=='—')rs[r]=(rs[r]||0)+s.d});
+  const rl=Object.entries(rs).sort((a,b)=>b[1]-a[1]);
+  $('reasons').innerHTML=rl.length?`<h3 style="font-size:17px;margin:4px 0 6px">Втрати за причинами</h3>`+rl.map(([r,t])=>`<div class="brow"><span>${esc(r)}</span><div class="bt"><i style="width:${t/lost*100}%"></i></div><em>${fmtD(t)}</em></div>`).join(''):'<p class="hint">Призначте причини найдовшим зупинкам — тут з’явиться розподіл втрат за причинами (основа для Парето).</p>';
+}
+$('stops').addEventListener('click',e=>{const t=e.target.dataset.t;if(t!=null){P.t=+t;stage.scrollIntoView({behavior:'smooth',block:'center'})}});
+$('stops').addEventListener('change',e=>{const k=e.target.dataset.key;if(!k)return;S.reasons[k]=e.target.value;renderResults()});
+
+function refreshViews(){renderZones();renderResults();drawAll();$('undo').disabled=!S.undo.length}
+function refresh(){
+  classifyAll();
+  const z=S.zones[S.sel];const has=z&&!z.manual&&S.res?.motion[z.id];
+  $('thr').disabled=$('auto').disabled=!has;
+  if(has){$('thr').value=t2s(z.thr);$('thrv').textContent=String(z.thr).replace('.',',')+'%'}else $('thrv').textContent='—';
+  sizeCanvases();refreshViews();
+}
+
+/* ---------- експорт ---------- */
+const q=v=>`"${String(v).replace(/"/g,'""')}"`;
+function csvIntervals(){
+  const L=['Зона;Стан;Початок;Кінець;Тривалість, с;Причина'];
+  S.zones.forEach(z=>{const st=stats(z.id);if(!st)return;st.sg.forEach(s=>L.push([z.name,SN[s.s],fmt(s.a),fmt(s.b),s.d.toFixed(1).replace('.',','),s.s===0||s.s===2?reasonOf(z.id,s).replace('—',''):''].map(q).join(';')))});
+  return L.join('\n');
+}
+function csvRaw(){
+  const zs=S.zones.filter(z=>cls[z.id]);const L=['Час, с;'+zs.map(z=>z.manual?q(z.name+': стан'):`${q(z.name+': рух, %')};${q(z.name+': людина')};${q(z.name+': стан')}`).join(';')];
+  for(let i=0;i<S.res.n;i++)L.push([(S.res.t0+i*S.res.step).toFixed(2).replace('.',','),...zs.flatMap(z=>z.manual?[SN[cls[z.id][i]]]:[S.res.motion[z.id][i].toFixed(2).replace('.',','),S.res.presence?.[z.id]?(S.res.presence[z.id][i]>=PRES_T?1:0):'',SN[cls[z.id][i]]])].join(';'));
+  return L.join('\n');
+}
+function report(){
+  const L=[`Аналіз завантаження дільниці`,`Відео: ${S.fileName}`,`Інтервал: ${fmt(S.res.t0)} – ${fmt(S.res.t0+S.res.n*S.res.step)}, крок ${S.res.step} с`,`Фільтри: мікропаузи < ${$('minIdle').value} с — робота; рух < ${$('minWork').value} с — не робота`,''];
+  S.zones.forEach(z=>{const st=stats(z.id);if(!st)return;const ds=st.stops.map(s=>s.d),base=st.work+st.idle+st.abs||1;
+    L.push(`${z.name}${z.manual?' (ручна розмітка)':''}: завантаження ${(st.util*100).toFixed(1)}%`,`  Робота ${fmt(st.work)}; простій (людина є) ${fmt(st.idle)} — ${Math.round(st.idle/base*100)}%; відсутність людини ${fmt(st.abs)} — ${Math.round(st.abs/base*100)}%${st.excl?`; не рахується ${fmt(st.excl)}`:''}`,`  Зупинок: ${ds.length}, найдовша ${fmtD(ds.length?Math.max(...ds):0)}`);
+    const rs={};st.stops.forEach(s=>{const r=reasonOf(z.id,s);if(r!=='—')rs[r]=(rs[r]||0)+s.d});
+    Object.entries(rs).sort((a,b)=>b[1]-a[1]).forEach(([r,t])=>L.push(`  · ${r}: ${fmtD(t)}`));L.push('')});
+  return L.join('\n');
+}
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{toast('Не вдалося скопіювати')}}
+let dlc=null;try{window.claude?.use?.('downloads').then(d=>dlc=d,()=>{})}catch{}
+async function download(name,text,type){
+  if(dlc){try{await dlc.save({filename:name,data:text});toast('Файл збережено')}catch{try{await dlc.save({filename:name,data:new Blob([text],{type})});toast('Файл збережено')}catch{toast('Збереження скасовано — можна скористатися «Копіювати»')}}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Файл збережено (якщо браузер дозволив)')}catch{toast('Завантаження заблоковане — скористайтеся «Копіювати»')}
+}
+const need=f=>()=>{if(!S.res||!Object.keys(cls).length){toast('Спочатку запустіть аналіз або зробіть розмітку');return}f()};
+const base=()=>(S.fileName||'video').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_');
+$('cpReport').addEventListener('click',need(()=>copy(report(),'Звіт скопійовано')));
+$('cpCsv').addEventListener('click',need(()=>copy(csvIntervals(),'CSV скопійовано — вставте в таблицю')));
+$('dlCsv').addEventListener('click',need(()=>download(base()+'_інтервали.csv','\ufeff'+csvIntervals(),'text/csv')));
+$('dlRaw').addEventListener('click',need(()=>download(base()+'_покадрово.csv','\ufeff'+csvRaw(),'text/csv')));
+const arr=o=>Object.fromEntries(Object.entries(o||{}).map(([k,m])=>[k,Array.from(m,v=>+v.toFixed(3))]));
+const farr=o=>Object.fromEntries(Object.entries(o||{}).map(([k,m])=>[k,Float32Array.from(m)]));
+$('dlProj').addEventListener('click',need(()=>{
+  const p={v:2,fileName:S.fileName,dur:S.dur,vw:S.vw,vh:S.vh,zones:S.zones,nextId:S.nextId,ovr:S.ovr,marks:S.marks,reasons:S.reasons,minIdle:$('minIdle').value,minWork:$('minWork').value,minAbs:$('minAbs').value,noPerson:$('noPerson').value,
+    res:{t0:S.res.t0,step:S.res.step,n:S.res.n,motion:arr(S.res.motion),presence:arr(S.res.presence)}};
+  download(base()+'_проєкт.json',JSON.stringify(p),'application/json');
+}));
+$('projFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const p=JSON.parse(await f.text());
+    if(!p.res||!Array.isArray(p.zones))throw 0;
+    Object.assign(S,{fileName:p.fileName||'',zones:p.zones,nextId:p.nextId||p.zones.length+1,ovr:p.ovr||{},marks:p.marks||{},reasons:p.reasons||{},undo:[],sel:0});
+    if(!S.dur){S.dur=p.dur;S.vw=p.vw;S.vh=p.vh;stage.style.aspectRatio=`${S.vw}/${S.vh}`}
+    S.res={t0:p.res.t0,step:p.res.step,n:p.res.n,motion:farr(p.res.motion),presence:farr(p.res.presence)};
+    $('minIdle').value=p.minIdle??5;$('minWork').value=p.minWork??1.5;$('minAbs').value=p.minAbs??8;$('noPerson').value=p.noPerson||'abs';
+    toast(`Проєкт відкрито. Для перегляду відкрийте відео «${p.fileName}»`,4000);refresh();
+  }catch{toast('Це не файл проєкту цього інструмента')}
+  e.target.value='';
+});
+refresh();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#step,#pix,#minIdle,#minWork,#minAbs,#useDet,#detEvery,#noPerson,#ytUrl').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
